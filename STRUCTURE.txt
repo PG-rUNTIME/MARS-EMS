@@ -1,0 +1,82 @@
+mars-ems/
+├── README.md
+├── .gitignore
+├── docker-compose.yml (coming)
+│
+├── backend/
+│   ├── README.md
+│   ├── requirements.txt (coming)
+│   ├── .env.example (coming)
+│   ├── Dockerfile (coming)
+│   ├── alembic.ini (coming)
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py (coming)
+│   │   ├── config.py (coming)
+│   │   ├── database.py (coming)
+│   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   ├── incident.py (coming)
+│   │   │   ├── ambulance.py (coming)
+│   │   │   ├── crew.py (coming)
+│   │   │   ├── assignment.py (coming)
+│   │   │   ├── timeline.py (coming)
+│   │   │   ├── gps_tracking.py (coming)
+│   │   │   ├── user.py (coming)
+│   │   │   └── membership.py (coming)
+│   │   ├── schemas/
+│   │   │   ├── __init__.py
+│   │   │   ├── incident.py (coming)
+│   │   │   ├── ambulance.py (coming)
+│   │   │   └── common.py (coming)
+│   │   ├── api/
+│   │   │   ├── __init__.py
+│   │   │   └── v1/
+│   │   │       ├── __init__.py
+│   │   │       ├── incidents.py (coming)
+│   │   │       ├── ambulances.py (coming)
+│   │   │       ├── crews.py (coming)
+│   │   │       ├── dispatch.py (coming)
+│   │   │       ├── auth.py (coming)
+│   │   │       └── gps.py (coming)
+│   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   ├── dispatch_service.py (coming)
+│   │   │   ├── membership_service.py (coming)
+│   │   │   ├── notification_service.py (coming)
+│   │   │   └── escalation_service.py (coming)
+│   │   ├── integrations/
+│   │   │   ├── __init__.py
+│   │   │   ├── health263.py (coming)
+│   │   │   ├── ecosure.py (coming)
+│   │   │   ├── sms_gateway.py (coming)
+│   │   │   └── google_maps.py (coming)
+│   │   ├── core/
+│   │   │   ├── __init__.py
+│   │   │   ├── security.py (coming)
+│   │   │   ├── dependencies.py (coming)
+│   │   │   └── exceptions.py (coming)
+│   │   └── middleware/
+│   │       ├── __init__.py
+│   │       ├── auth_middleware.py (coming)
+│   │       └── audit_middleware.py (coming)
+│   ├── migrations/
+│   │   ├── versions/
+│   │   │   └── 001_initial_schema.sql (coming)
+│   │   └── env.py (coming)
+│   ├── tests/
+│   │   ├── __init__.py
+│   │   ├── conftest.py (coming)
+│   │   ├── test_incidents.py (coming)
+│   │   └── test_dispatch.py (coming)
+│   └── scripts/
+│       ├── seed_data.py (coming)
+│       └── init_db.py (coming)
+│
+├── frontend/
+│   ├── README.md
+│   └── [Extract your Figma zip here]
+│
+└── nginx/
+    ├── README.md
+    └── nginx.conf (coming)
