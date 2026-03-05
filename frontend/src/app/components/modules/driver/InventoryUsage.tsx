@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/ca
 import { Input } from '@/app/components/ui/input';
 import { Badge } from '@/app/components/ui/badge';
 import type { Incident } from '@/app/utils/mockData';
+import { useAppState } from '@/app/contexts/AppStateContext';
 
 interface InventoryUsageProps {
   incident: Incident;
@@ -38,9 +39,11 @@ export function InventoryUsage({
   onClose, 
   onSave 
 }: InventoryUsageProps) {
+  const { logInventoryUsage } = useAppState();
   const [searchQuery, setSearchQuery] = useState('');
   const [usedItems, setUsedItems] = useState<UsageItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [itemsError, setItemsError] = useState('');
 
   // Mock ambulance inventory - in production, this would be fetched from the backend
   const ambulanceInventory: InventoryItem[] = [
@@ -64,6 +67,7 @@ export function InventoryUsage({
   );
 
   const addItem = (item: InventoryItem) => {
+    setItemsError('');
     const existingItem = usedItems.find(ui => ui.itemId === item.id);
     
     if (existingItem) {
@@ -101,24 +105,19 @@ export function InventoryUsage({
 
   const handleSave = () => {
     if (usedItems.length === 0) {
-      alert('Please add at least one item');
+      setItemsError('Please add at least one item before saving');
       return;
     }
-
+    setItemsError('');
     setIsSaving(true);
-    
-    // Simulate save operation
-    setTimeout(() => {
-      console.log('Inventory usage saved:', {
-        incidentId: incident.id,
-        ambulanceId,
-        timestamp: new Date().toISOString(),
-        items: usedItems
-      });
-      
-      setIsSaving(false);
-      onSave();
-    }, 1000);
+
+    // Decrement stock in shared inventory state (A3 fix)
+    logInventoryUsage(
+      usedItems.map((item) => ({ itemId: item.itemId, quantity: item.quantity }))
+    );
+
+    setIsSaving(false);
+    onSave();
   };
 
   const isExpiringSoon = (expiryDate: string) => {
@@ -155,6 +154,11 @@ export function InventoryUsage({
             </div>
           </div>
         </div>
+
+        {/* Item validation error */}
+        {itemsError && (
+          <p className="text-sm text-red-500 font-medium">{itemsError}</p>
+        )}
 
         {/* Selected Items */}
         {usedItems.length > 0 && (

@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { claims as initialClaims, dashboardStats, incidents, type Claim, type Incident, type ClaimStatus } from '@/app/utils/mockData';
 import { PatientCareReportGenerator } from './PatientCareReportGenerator';
 import { useRole } from '@/app/contexts/RoleContext';
+import { useAppState } from '@/app/contexts/AppStateContext';
 import { ClaimsSupervisorDashboard } from './claims-supervisor/ClaimsSupervisorDashboard';
 import { ClaimsMasterList } from './claims-supervisor/ClaimsMasterList';
 
@@ -20,7 +21,7 @@ export function Claims() {
   const { currentUser } = useRole();
   
   // If user is a claims supervisor, show supervisor dashboard
-  if (currentUser.role === 'claims-supervisor') {
+  if (currentUser?.role === 'claims-supervisor') {
     return (
       <Tabs defaultValue="dashboard" className="h-full">
         <div className="border-b bg-white px-6">
@@ -40,6 +41,7 @@ export function Claims() {
   }
   
   // Regular Claims Officer view
+  const { incidents: appIncidents, submittedPCRs, getPCRForIncident } = useAppState();
   const [claims, setClaims] = useState(initialClaims);
   const [showNewClaimDialog, setShowNewClaimDialog] = useState(false);
   const [showViewClaimDialog, setShowViewClaimDialog] = useState(false);
@@ -67,26 +69,36 @@ export function Claims() {
     setSelectedIncident(null);
   };
   
-  // Filter incidents based on search
-  const filteredIncidents = incidents.filter(incident => 
+  // Filter incidents — show completed ones first (those with PCRs)
+  const allIncidents = appIncidents.length > 0 ? appIncidents : incidents;
+  const filteredIncidents = allIncidents.filter(incident => 
     incident.id.toLowerCase().includes(incidentSearch.toLowerCase()) ||
     incident.type.toLowerCase().includes(incidentSearch.toLowerCase()) ||
     incident.location.address.toLowerCase().includes(incidentSearch.toLowerCase()) ||
     (incident.patientInfo.name && incident.patientInfo.name.toLowerCase().includes(incidentSearch.toLowerCase()))
-  );
+  ).sort((a, b) => {
+    // Completed incidents (with PCRs) sorted first
+    const aPCR = getPCRForIncident(a.id);
+    const bPCR = getPCRForIncident(b.id);
+    if (aPCR && !bPCR) return -1;
+    if (!aPCR && bPCR) return 1;
+    return 0;
+  });
   
-  // Handle incident selection
+  // Handle incident selection — auto-populate from PCR if available
   const handleIncidentSelect = (incident: Incident) => {
     setSelectedIncident(incident);
     setIncidentId(incident.id);
     setIncidentSearch('');
-    
-    // Auto-populate patient information if available
-    if (incident.patientInfo.name) {
-      setPatientName(incident.patientInfo.name);
-    }
-    if (incident.patientInfo.membership) {
-      setMembershipNumber(incident.patientInfo.membership);
+
+    // Try to pre-populate from submitted PCR data (driver → claims flow)
+    const pcr = getPCRForIncident(incident.id);
+    if (pcr) {
+      setPatientName(pcr.patientName || incident.patientInfo.name || '');
+      setMembershipNumber(pcr.membership || incident.patientInfo.membership || '');
+    } else {
+      if (incident.patientInfo.name) setPatientName(incident.patientInfo.name);
+      if (incident.patientInfo.membership) setMembershipNumber(incident.patientInfo.membership);
     }
   };
   

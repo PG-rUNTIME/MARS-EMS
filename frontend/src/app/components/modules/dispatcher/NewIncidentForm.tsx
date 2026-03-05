@@ -14,6 +14,14 @@ interface NewIncidentFormProps {
 }
 
 export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProps) {
+  const [formErrors, setFormErrors] = useState<{
+    callerName?: string;
+    callerPhone?: string;
+    incidentType?: string;
+    description?: string;
+    address?: string;
+  }>({});
+
   const [formData, setFormData] = useState({
     // Caller Information
     callerName: '',
@@ -52,10 +60,17 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
     e.preventDefault();
     
     // Validate required fields
-    if (!formData.callerName || !formData.callerPhone || !formData.incidentType || !formData.description || !formData.address) {
-      alert('Please fill in all required fields marked with *');
+    const errors: typeof formErrors = {};
+    if (!formData.callerName.trim()) errors.callerName = 'Caller name is required';
+    if (!formData.callerPhone.trim()) errors.callerPhone = 'Caller phone is required';
+    if (!formData.incidentType) errors.incidentType = 'Incident type is required';
+    if (!formData.description.trim()) errors.description = 'Emergency call summary is required';
+    if (!formData.address.trim()) errors.address = 'Address is required';
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
+    setFormErrors({});
     
     const newIncident = {
       id: `INC-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`,
@@ -155,10 +170,11 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                 <Input
                   id="callerName"
                   value={formData.callerName}
-                  onChange={(e) => setFormData({ ...formData, callerName: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, callerName: e.target.value }); setFormErrors(p => ({ ...p, callerName: undefined })); }}
                   placeholder="Full name of caller"
-                  required
+                  className={formErrors.callerName ? 'border-red-500' : ''}
                 />
+                {formErrors.callerName && <p className="text-sm text-red-500 mt-1">{formErrors.callerName}</p>}
               </div>
               <div>
                 <Label htmlFor="callerPhone">Caller Phone *</Label>
@@ -166,10 +182,11 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                   id="callerPhone"
                   type="tel"
                   value={formData.callerPhone}
-                  onChange={(e) => setFormData({ ...formData, callerPhone: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, callerPhone: e.target.value }); setFormErrors(p => ({ ...p, callerPhone: undefined })); }}
                   placeholder="+263 77 123 4567"
-                  required
+                  className={formErrors.callerPhone ? 'border-red-500' : ''}
                 />
+                {formErrors.callerPhone && <p className="text-sm text-red-500 mt-1">{formErrors.callerPhone}</p>}
               </div>
               <div className="md:col-span-2">
                 <Label htmlFor="callerRelationship">Relationship to Patient</Label>
@@ -194,9 +211,9 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                 <Label htmlFor="incidentType">Incident Type *</Label>
                 <Select
                   value={formData.incidentType}
-                  onValueChange={(value) => setFormData({ ...formData, incidentType: value })}
+                  onValueChange={(value) => { setFormData({ ...formData, incidentType: value }); setFormErrors(p => ({ ...p, incidentType: undefined })); }}
                 >
-                  <SelectTrigger id="incidentType">
+                  <SelectTrigger id="incidentType" className={formErrors.incidentType ? 'border-red-500' : ''}>
                     <SelectValue placeholder="Select incident type" />
                   </SelectTrigger>
                   <SelectContent>
@@ -215,6 +232,7 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                     <SelectItem value="Other">Other</SelectItem>
                   </SelectContent>
                 </Select>
+                {formErrors.incidentType && <p className="text-sm text-red-500 mt-1">{formErrors.incidentType}</p>}
               </div>
               <div>
                 <Label htmlFor="priority">Priority Level *</Label>
@@ -258,15 +276,15 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                 <Textarea
                   id="description"
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, description: e.target.value }); setFormErrors(p => ({ ...p, description: undefined })); }}
                   placeholder="Detailed description of what the caller reported - symptoms, circumstances, scene conditions..."
                   rows={4}
-                  className="resize-none"
-                  required
+                  className={`resize-none${formErrors.description ? ' border-red-500' : ''}`}
                 />
-                <p className="text-xs text-gray-500 mt-1">
-                  Record exactly what the caller described about the emergency situation
-                </p>
+                {formErrors.description
+                  ? <p className="text-sm text-red-500 mt-1">{formErrors.description}</p>
+                  : <p className="text-xs text-gray-500 mt-1">Record exactly what the caller described about the emergency situation</p>
+                }
               </div>
             </div>
           </div>
@@ -283,10 +301,11 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                 <Input
                   id="address"
                   value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, address: e.target.value }); setFormErrors(p => ({ ...p, address: undefined })); }}
                   placeholder="Street address, suburb, city"
-                  required
+                  className={formErrors.address ? 'border-red-500' : ''}
                 />
+                {formErrors.address && <p className="text-sm text-red-500 mt-1">{formErrors.address}</p>}
               </div>
               <div>
                 <Label htmlFor="landmark">Landmark / Additional Location Details</Label>

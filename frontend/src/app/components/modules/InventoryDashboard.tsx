@@ -91,7 +91,6 @@ export function InventoryDashboard() {
 
   const handleAddItem = () => {
     // Here you would typically send the data to your backend
-    console.log('Adding new item:', newItem);
     setShowAddItemDialog(false);
     // Reset form
     setNewItem({
@@ -110,7 +109,6 @@ export function InventoryDashboard() {
 
   const handleRestock = () => {
     // Here you would typically send the restock data to your backend
-    console.log('Restocking item:', restockItem, 'Quantity:', restockQuantity);
     setShowRestockDialog(false);
     setRestockItem('');
     setRestockQuantity('');
@@ -118,7 +116,6 @@ export function InventoryDashboard() {
 
   const handleGenerateReport = () => {
     // Here you would typically generate a report
-    console.log('Generating report:', reportType, 'Period:', reportPeriod);
     setShowReportDialog(false);
     setReportType('');
     setReportPeriod('');

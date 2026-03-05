@@ -60,7 +60,6 @@ export function Inventory({ onGenerateReport }: InventoryProps = {}) {
   const [reportPeriod, setReportPeriod] = useState('');
 
   const handleAddItem = () => {
-    console.log('Adding new item:', newItem);
     setShowAddItemDialog(false);
     // Reset form
     setNewItem({
@@ -79,7 +78,6 @@ export function Inventory({ onGenerateReport }: InventoryProps = {}) {
   };
 
   const handleRestock = () => {
-    console.log('Restocking item:', restockItem, 'Quantity:', restockQuantity, 'Expiry Date:', restockExpiryDate, 'Supplier:', restockSupplier);
     setShowRestockDialog(false);
     setRestockItem('');
     setRestockQuantity('');

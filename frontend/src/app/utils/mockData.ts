@@ -1,6 +1,7 @@
 // Mock Data for MARS EMS Management Platform
 
-export type UserRole = 'dispatcher' | 'paramedic' | 'crew_lead' | 'inventory_officer' | 'finance_officer' | 'operations_manager' | 'compliance_officer' | 'admin';
+// StaffRole is for crew member records in mock data (separate from auth UserRole in RoleContext)
+export type StaffRole = 'dispatcher' | 'paramedic' | 'crew_lead' | 'inventory_officer' | 'finance_officer' | 'operations_manager' | 'compliance_officer' | 'admin';
 
 export type IncidentStatus = 'incoming' | 'dispatched' | 'en_route' | 'on_scene' | 'transporting' | 'at_hospital' | 'completed' | 'cancelled';
 export type AmbulanceStatus = 'available' | 'dispatched' | 'on_scene' | 'transporting' | 'out_of_service';
@@ -8,10 +9,11 @@ export type CrewStatus = 'on_duty' | 'off_duty' | 'on_call' | 'in_incident';
 export type ClaimStatus = 'draft' | 'submitted' | 'pending' | 'approved' | 'paid' | 'disputed' | 'rejected';
 export type DocumentType = 'call_sheet' | 'patient_care_report' | 'transfer_form' | 'assessment_form' | 'claim_form' | 'roadside_assistance' | 'inventory_form' | 'incident_report';
 
-export interface User {
+// StaffMember is a crew/staff record (not the authenticated user - see RoleContext for auth User)
+export interface StaffMember {
   id: string;
   name: string;
-  role: UserRole;
+  role: StaffRole;
   email: string;
   phone: string;
   avatar: string;
@@ -34,7 +36,7 @@ export interface Incident {
   id: string;
   callTime: string;
   status: IncidentStatus;
-  priority: 'low' | 'medium' | 'high' | 'critical';
+  priority: 'low' | 'medium' | 'high' | 'critical' | 'urgent';
   type: string;
   location: { lat: number; lng: number; address: string };
   patientInfo: {
@@ -198,8 +200,8 @@ export interface BaseLocation {
   createdAt: string;
 }
 
-// Mock Current User
-export const currentUser: User = {
+// Mock Current Staff Member (legacy - use RoleContext for auth user)
+export const currentStaffMember: StaffMember = {
   id: 'U001',
   name: 'Dr. Sarah Ncube',
   role: 'operations_manager',
@@ -1060,81 +1062,5 @@ export interface Event {
   contactPhone: string;
 }
 
-// Mock Events for Event Coverage
-export const events: Event[] = [
-  {
-    id: 'EVT-001',
-    name: 'Harare International Marathon 2026',
-    type: 'sports',
-    date: '2026-01-20',
-    time: '06:00 - 14:00',
-    location: 'National Sports Stadium',
-    expectedAttendance: 15000,
-    assignedUnits: ['MARS-05', 'MARS-06'],
-    assignedCrew: ['Dr. Tendai C.', 'EMT Sarah K.', 'Paramedic John N.', 'EMT Lisa M.'],
-    status: 'scheduled',
-    riskLevel: 'medium',
-    contactPerson: 'Athletics Zimbabwe',
-    contactPhone: '+263 24 123 456',
-  },
-  {
-    id: 'EVT-002',
-    name: 'HIFA Music Festival - Day 1',
-    type: 'concert',
-    date: '2026-01-18',
-    time: '16:00 - 23:00',
-    location: 'Harare Gardens',
-    expectedAttendance: 25000,
-    assignedUnits: ['MARS-07', 'MARS-08', 'MARS-09'],
-    assignedCrew: ['Lead James S.', 'Paramedic Grace T.', 'EMT Michael D.', 'Dr. Peter M.', 'EMT Jane K.', 'Paramedic David C.'],
-    status: 'active',
-    riskLevel: 'high',
-    contactPerson: 'HIFA Event Management',
-    contactPhone: '+263 77 999 888',
-  },
-  {
-    id: 'EVT-003',
-    name: 'Corporate Health Fair',
-    type: 'corporate',
-    date: '2026-01-17',
-    time: '09:00 - 17:00',
-    location: 'Rainbow Towers Hotel',
-    expectedAttendance: 500,
-    assignedUnits: ['MARS-10'],
-    assignedCrew: ['EMT Lisa M.', 'Paramedic John N.'],
-    status: 'completed',
-    riskLevel: 'low',
-    contactPerson: 'Delta Beverages HR',
-    contactPhone: '+263 77 555 444',
-  },
-  {
-    id: 'EVT-004',
-    name: 'Zimbabwe vs South Africa Cricket Match',
-    type: 'sports',
-    date: '2026-01-22',
-    time: '09:00 - 18:00',
-    location: 'Harare Sports Club',
-    expectedAttendance: 8000,
-    assignedUnits: ['MARS-04'],
-    assignedCrew: ['Dr. Peter M.', 'EMT Michael D.'],
-    status: 'scheduled',
-    riskLevel: 'low',
-    contactPerson: 'Zimbabwe Cricket',
-    contactPhone: '+263 24 789 012',
-  },
-  {
-    id: 'EVT-005',
-    name: 'Zimbabwe Agricultural Show',
-    type: 'public',
-    date: '2026-01-25',
-    time: '08:00 - 18:00',
-    location: 'Harare Showgrounds',
-    expectedAttendance: 30000,
-    assignedUnits: ['MARS-01', 'MARS-02', 'MARS-03'],
-    assignedCrew: ['Dr. Tendai C.', 'EMT Sarah K.', 'Paramedic John N.', 'EMT Lisa M.', 'Lead James S.', 'Paramedic Grace T.'],
-    status: 'scheduled',
-    riskLevel: 'high',
-    contactPerson: 'Agricultural Show Society',
-    contactPhone: '+263 24 456 789',
-  },
-];
+// Events — populated via real API / scheduling form
+export const events: Event[] = [];

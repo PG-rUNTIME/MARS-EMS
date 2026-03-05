@@ -8,6 +8,7 @@ import { Textarea } from '@/app/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/components/ui/select';
 import { Badge } from '@/app/components/ui/badge';
 import type { Incident } from '@/app/utils/mockData';
+import { useAppState } from '@/app/contexts/AppStateContext';
 
 interface PatientCareReportProps {
   incident: Incident;
@@ -24,6 +25,7 @@ export function PatientCareReport({
   onClose, 
   onSave 
 }: PatientCareReportProps) {
+  const { submitPCR } = useAppState();
   // Patient Details
   const [patientName, setPatientName] = useState(incident.patientInfo?.name || '');
   const [patientAge, setPatientAge] = useState(incident.patientInfo?.age?.toString() || '');
@@ -51,6 +53,7 @@ export function PatientCareReport({
   const [transportNotes, setTransportNotes] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
+  const [patientNameError, setPatientNameError] = useState('');
 
   const availableInterventions = [
     'Oxygen therapy',
@@ -76,46 +79,42 @@ export function PatientCareReport({
   };
 
   const handleSave = () => {
+    if (!patientName.trim()) {
+      setPatientNameError('Patient name is required');
+      return;
+    }
+    setPatientNameError('');
+
     setIsSaving(true);
-    
-    // Simulate save operation
-    setTimeout(() => {
-      console.log('PCR saved:', {
-        incidentId: incident.id,
-        ambulanceId,
-        recordedBy: driverName,
-        timestamp: new Date().toISOString(),
-        patientDetails: {
-          name: patientName,
-          age: patientAge,
-          gender: patientGender,
-          id: patientId,
-          membership
-        },
-        condition: {
-          consciousness,
-          visibleInjuries,
-          observations
-        },
-        vitals: {
-          bloodPressure,
-          heartRate,
-          respiratoryRate,
-          oxygenSaturation,
-          temperature,
-          glucoseLevel
-        },
-        care: {
-          interventions,
-          medicationsGiven,
-          stabilizationActions,
-          transportNotes
-        }
-      });
-      
-      setIsSaving(false);
-      onSave();
-    }, 1000);
+
+    // Submit PCR to shared state — marks incident completed and makes data available to claims
+    submitPCR({
+      incidentId: incident.id,
+      patientName,
+      patientAge,
+      patientGender,
+      membership,
+      consciousness,
+      visibleInjuries,
+      observations,
+      vitals: {
+        bloodPressure,
+        heartRate,
+        respiratoryRate,
+        oxygenSaturation,
+        temperature,
+        glucoseLevel,
+      },
+      interventions,
+      medicationsGiven,
+      transportNotes,
+      ambulanceId,
+      driverName,
+      submittedAt: new Date().toISOString(),
+    });
+
+    setIsSaving(false);
+    onSave();
   };
 
   return (
@@ -159,10 +158,11 @@ export function PatientCareReport({
               <Input
                 id="patientName"
                 value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
+                onChange={(e) => { setPatientName(e.target.value); setPatientNameError(''); }}
                 placeholder="Enter patient name"
-                className="mt-1 h-12 text-base"
+                className={`mt-1 h-12 text-base${patientNameError ? ' border-red-500' : ''}`}
               />
+              {patientNameError && <p className="text-sm text-red-500 mt-1">{patientNameError}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-3">

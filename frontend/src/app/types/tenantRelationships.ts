@@ -83,7 +83,7 @@ export interface TransferAuditLog {
   userId: string;
   userName: string;
   timestamp: string;
-  details: Record<string, any>;
+  details: Record<string, unknown>;
   relatedTenantId?: string;
   relatedTenantName?: string;
   incidentId?: string;
@@ -108,7 +108,7 @@ export interface TransferNotification {
   severity: 'info' | 'warning' | 'success' | 'error';
   createdAt: string;
   read: boolean;
-  metadata: Record<string, any>;
+  metadata: Record<string, unknown>;
 }
 
 export interface TenantAvailabilityStatus {

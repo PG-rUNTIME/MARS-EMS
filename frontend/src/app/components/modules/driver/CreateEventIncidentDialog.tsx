@@ -57,16 +57,6 @@ export function CreateEventIncidentDialog({ event, onClose, onIncidentCreated }:
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 800));
 
-    console.log('Creating event incident:', {
-      eventId: event.id,
-      type,
-      priority,
-      locationWithinEvent,
-      description,
-      transportRequired,
-      ambulanceId: event.assignedAmbulances[0].ambulanceId,
-      timestamp: new Date().toISOString(),
-    });
 
     setSubmitted(true);
     setIsSubmitting(false);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X, Building, User, CheckCircle2, Lock, AlertCircle, Clock } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
@@ -7,6 +7,8 @@ import { Label } from '@/app/components/ui/label';
 import { Textarea } from '@/app/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/components/ui/select';
 import type { Incident } from '@/app/utils/mockData';
+import { submitHandover } from '@/app/services/incidents';
+import { getHospitals, type Hospital } from '@/app/services/hospitals';
 
 interface HandoverFormProps {
   incident: Incident;
@@ -24,6 +26,7 @@ export function HandoverForm({
   onComplete 
 }: HandoverFormProps) {
   const [facility, setFacility] = useState('');
+  const [customFacility, setCustomFacility] = useState('');
   const [receivingClinician, setReceivingClinician] = useState('');
   const [clinicianRole, setClinicianRole] = useState('');
   const [handoverTime, setHandoverTime] = useState(new Date().toTimeString().slice(0, 5));
@@ -31,52 +34,40 @@ export function HandoverForm({
   const [patientConditionOnHandover, setPatientConditionOnHandover] = useState<'stable' | 'critical' | 'improving' | 'deteriorating'>('stable');
   const [isCompleting, setIsCompleting] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [formErrors, setFormErrors] = useState<{ facility?: string; clinician?: string }>({});
+  const [hospitals, setHospitals] = useState<Hospital[]>([]);
 
-  // Common facilities in Zimbabwe
-  const facilities = [
-    'Parirenyatwa Hospital',
-    'Sally Mugabe Hospital',
-    'West End Hospital',
-    'Avenues Clinic',
-    'Borrowdale Trauma Centre',
-    'Mater Dei Hospital',
-    'MARS Medical Centre',
-    'Greenwood Park Clinic',
-    'Westgate Medical Centre',
-    'Trauma Centre Harare',
-    'Other'
-  ];
+  // Load hospitals from API on mount; fall back to empty (Select will show loading state)
+  useEffect(() => {
+    getHospitals().then(setHospitals).catch(() => {});
+  }, []);
 
   const handleComplete = () => {
-    if (!facility || !receivingClinician) {
-      alert('Please complete all required fields');
+    const errors: typeof formErrors = {};
+    if (!facility) errors.facility = 'Please select a facility';
+    if (!receivingClinician.trim()) errors.clinician = 'Clinician name is required';
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
-
+    setFormErrors({});
     setShowConfirmation(true);
   };
 
-  const confirmHandover = () => {
+  const confirmHandover = async () => {
     setIsCompleting(true);
-    
-    // Simulate save operation
-    setTimeout(() => {
-      console.log('Handover completed:', {
-        incidentId: incident.id,
-        ambulanceId,
-        handoverBy: driverName,
-        timestamp: new Date().toISOString(),
-        facility,
-        receivingClinician,
-        clinicianRole,
-        handoverTime,
-        patientConditionOnHandover,
-        handoverNotes
-      });
-      
-      setIsCompleting(false);
-      onComplete();
-    }, 1500);
+    const resolvedFacility = facility === 'Other' ? (customFacility.trim() || 'Other') : facility;
+    await submitHandover(incident.id, {
+      facility: resolvedFacility,
+      receivingClinician,
+      clinicianRole: clinicianRole || undefined,
+      handoverTime,
+      patientConditionOnHandover,
+      handoverNotes: handoverNotes || undefined,
+      driverName,
+    });
+    setIsCompleting(false);
+    onComplete();
   };
 
   if (showConfirmation) {
@@ -211,18 +202,20 @@ export function HandoverForm({
           <CardContent className="space-y-3">
             <div>
               <Label htmlFor="facility" className="text-sm font-medium">Hospital / Clinic</Label>
-              <Select value={facility} onValueChange={setFacility}>
-                <SelectTrigger className="mt-1 h-12">
+              <Select value={facility} onValueChange={(v) => { setFacility(v); setFormErrors(p => ({ ...p, facility: undefined })); }}>
+                <SelectTrigger className={`mt-1 h-12${formErrors.facility ? ' border-red-500' : ''}`}>
                   <SelectValue placeholder="Select facility" />
                 </SelectTrigger>
                 <SelectContent>
-                  {facilities.map((fac) => (
-                    <SelectItem key={fac} value={fac}>
-                      {fac}
+                  {hospitals.map((h) => (
+                    <SelectItem key={h.id} value={h.name}>
+                      {h.name}{h.city !== 'Harare' ? ` (${h.city})` : ''}
                     </SelectItem>
                   ))}
+                  <SelectItem value="Other">Other</SelectItem>
                 </SelectContent>
               </Select>
+              {formErrors.facility && <p className="text-sm text-red-500 mt-1">{formErrors.facility}</p>}
             </div>
 
             {facility === 'Other' && (
@@ -230,6 +223,8 @@ export function HandoverForm({
                 <Label htmlFor="customFacility" className="text-sm font-medium">Specify Facility</Label>
                 <Input
                   id="customFacility"
+                  value={customFacility}
+                  onChange={(e) => setCustomFacility(e.target.value)}
                   placeholder="Enter facility name"
                   className="mt-1 h-12 text-base"
                 />
@@ -252,10 +247,11 @@ export function HandoverForm({
               <Input
                 id="receivingClinician"
                 value={receivingClinician}
-                onChange={(e) => setReceivingClinician(e.target.value)}
+                onChange={(e) => { setReceivingClinician(e.target.value); setFormErrors(p => ({ ...p, clinician: undefined })); }}
                 placeholder="Enter clinician name"
-                className="mt-1 h-12 text-base"
+                className={`mt-1 h-12 text-base${formErrors.clinician ? ' border-red-500' : ''}`}
               />
+              {formErrors.clinician && <p className="text-sm text-red-500 mt-1">{formErrors.clinician}</p>}
             </div>
 
             <div>

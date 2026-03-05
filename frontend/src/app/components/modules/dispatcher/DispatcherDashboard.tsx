@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Radio,
@@ -11,172 +12,122 @@ import {
   Phone,
   Zap,
   CheckCircle2,
-  AlertTriangle,
   Activity,
   Map as MapIcon,
-  X,
+  LocateFixed,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
+import { Card, CardContent } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { NewIncidentForm } from '@/app/components/modules/dispatcher/NewIncidentForm';
 import { IncidentDetailsDialog } from '@/app/components/modules/dispatcher/IncidentDetailsDialog';
 import type { Module } from '@/app/components/layout/Sidebar';
-
-interface ActiveIncident {
-  id: string;
-  priority: 'critical' | 'urgent' | 'routine';
-  type: string;
-  location: string;
-  status: 'new' | 'dispatched' | 'en_route' | 'on_scene' | 'transporting' | 'completed';
-  crew?: string;
-  ambulance?: string;
-  elapsed: string;
-  caller: string;
-  distance?: string;
-}
-
-interface AmbulanceStatus {
-  id: string;
-  callSign: string;
-  status: 'available' | 'dispatched' | 'on_scene' | 'transporting' | 'offline';
-  location: string;
-  crew: string[];
-  eta?: string;
-  currentIncident?: string;
-}
-
-const mockIncidents: ActiveIncident[] = [
-  {
-    id: 'INC-2026-001',
-    priority: 'critical',
-    type: 'Cardiac Arrest',
-    location: 'Borrowdale, Harare',
-    status: 'new',
-    elapsed: '00:47',
-    caller: 'Peter Moyo',
-    distance: '3.2 km',
-  },
-  {
-    id: 'INC-2026-002',
-    priority: 'urgent',
-    type: 'Motor Vehicle Accident',
-    location: 'Samora Machel Ave',
-    status: 'dispatched',
-    crew: 'Team Alpha',
-    ambulance: 'MARS-03',
-    elapsed: '05:12',
-    caller: 'Police ZRP',
-    distance: '1.8 km',
-  },
-  {
-    id: 'INC-2026-003',
-    priority: 'routine',
-    type: 'Patient Transfer',
-    location: 'Parirenyatwa Hospital',
-    status: 'en_route',
-    crew: 'Team Bravo',
-    ambulance: 'MARS-01',
-    elapsed: '12:33',
-    caller: 'Dr. Ncube',
-  },
-];
-
-const mockAmbulances: AmbulanceStatus[] = [
-  {
-    id: 'AMB-001',
-    callSign: 'MARS-01',
-    status: 'transporting',
-    location: 'En route to Avenues Clinic',
-    crew: ['Dr. Tendai C.', 'EMT Lisa M.'],
-    currentIncident: 'INC-2026-003',
-    eta: '8 min',
-  },
-  {
-    id: 'AMB-002',
-    callSign: 'MARS-02',
-    status: 'available',
-    location: 'Base Station - Harare',
-    crew: ['Paramedic John N.', 'EMT Sarah K.'],
-  },
-  {
-    id: 'AMB-003',
-    callSign: 'MARS-03',
-    status: 'dispatched',
-    location: 'Samora Machel Ave',
-    crew: ['Lead James S.', 'Paramedic Grace T.'],
-    currentIncident: 'INC-2026-002',
-    eta: '3 min',
-  },
-  {
-    id: 'AMB-004',
-    callSign: 'MARS-04',
-    status: 'available',
-    location: 'Base Station - Chitungwiza',
-    crew: ['Paramedic Michael D.', 'EMT Peter B.'],
-  },
-];
+import { DispatchAssignmentDialog } from '@/app/components/modules/dispatcher/DispatchAssignmentDialog';
+import { useAppState } from '@/app/contexts/AppStateContext';
+import { useRole } from '@/app/contexts/RoleContext';
+import { createIncident, reassignAmbulance } from '@/app/services/incidents';
+import { getAmbulances } from '@/app/services/ambulances';
+import type { Ambulance as AmbulanceType, Incident } from '@/app/utils/mockData';
 
 interface DispatcherDashboardProps {
-  onNavigate: (module: Module) => void;
+  onNavigate?: (module: Module) => void;
 }
 
 export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
-  const [incidents, setIncidents] = useState<ActiveIncident[]>(mockIncidents);
-  const [ambulances, setAmbulances] = useState<AmbulanceStatus[]>(mockAmbulances);
+  const { incidents, dispatchIncident, addIncident } = useAppState();
+  const { currentUser } = useRole();
+  const navigate = useNavigate();
+  const [ambulances, setAmbulances] = useState<AmbulanceType[]>([]);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showNewIncident, setShowNewIncident] = useState(false);
-  const [selectedIncident, setSelectedIncident] = useState<ActiveIncident | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
+  const [dispatchingIncidentId, setDispatchingIncidentId] = useState<string | null>(null);
 
-  // Update time every second
+  // Clock — update every second
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
+  // Keyboard shortcuts: Ctrl+N = New Call, Ctrl+D = Dispatch first incoming, Ctrl+M = Map View
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey) return;
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        setShowNewIncident(true);
+      } else if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        const firstIncoming = incidents.find((i: Incident) => i.status === 'incoming');
+        if (firstIncoming) setDispatchingIncidentId(firstIncoming.id);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        if (onNavigate) onNavigate('map-view');
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [incidents, onNavigate]);
+
+  // Load ambulances from real API, refresh every 15 s
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const data = await getAmbulances();
+        if (!cancelled) setAmbulances(data);
+      } catch { /* keep previous */ }
+    }
+    load();
+    const interval = setInterval(load, 15_000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, []);
+
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'critical':
-        return 'bg-red-600 text-white border-red-700';
-      case 'urgent':
-        return 'bg-orange-500 text-white border-orange-600';
-      case 'routine':
-        return 'bg-blue-500 text-white border-blue-600';
-      default:
-        return 'bg-gray-500 text-white';
+      case 'critical': return 'bg-red-600 text-white border-red-700';
+      case 'urgent':   return 'bg-orange-500 text-white border-orange-600';
+      case 'high':     return 'bg-orange-400 text-white border-orange-500';
+      case 'medium':   return 'bg-yellow-500 text-white border-yellow-600';
+      default:         return 'bg-blue-500 text-white border-blue-600';
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'new':
-        return 'bg-red-100 text-red-800 border-red-300';
-      case 'dispatched':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-300';
-      case 'en_route':
-        return 'bg-blue-100 text-blue-800 border-blue-300';
-      case 'on_scene':
-        return 'bg-purple-100 text-purple-800 border-purple-300';
-      case 'transporting':
-        return 'bg-indigo-100 text-indigo-800 border-indigo-300';
-      case 'completed':
-        return 'bg-green-100 text-green-800 border-green-300';
-      case 'available':
-        return 'bg-green-100 text-green-800 border-green-300';
-      case 'offline':
-        return 'bg-gray-100 text-gray-800 border-gray-300';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      case 'incoming':    return 'bg-red-100 text-red-800 border-red-300';
+      case 'dispatched':  return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+      case 'en_route':    return 'bg-blue-100 text-blue-800 border-blue-300';
+      case 'on_scene':    return 'bg-purple-100 text-purple-800 border-purple-300';
+      case 'transporting':return 'bg-indigo-100 text-indigo-800 border-indigo-300';
+      case 'at_hospital': return 'bg-teal-100 text-teal-800 border-teal-300';
+      case 'completed':   return 'bg-green-100 text-green-800 border-green-300';
+      case 'available':   return 'bg-green-100 text-green-800 border-green-300';
+      default:            return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  // Derive elapsed time from callTime string
+  const getElapsed = (callTime: string) => {
+    try {
+      const diff = Date.now() - new Date(callTime).getTime();
+      const m = Math.floor(diff / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    } catch {
+      return '—';
     }
   };
 
   const availableUnits = ambulances.filter(a => a.status === 'available').length;
-  const criticalIncidents = incidents.filter(i => i.priority === 'critical').length;
-  const activeIncidents = incidents.filter(i => i.status !== 'completed').length;
+  const criticalIncidents = incidents.filter((i: Incident) => i.priority === 'critical').length;
+  const activeIncidents = incidents.filter((i: Incident) => i.status !== 'completed' && i.status !== 'cancelled').length;
+
+  const dispatchingIncident = incidents.find(i => i.id === dispatchingIncidentId) ?? null;
 
   return (
     <div className="h-full flex flex-col bg-gray-900 text-white">
-      {/* Top Status Bar - Mission Critical */}
+      {/* Top Status Bar */}
       <div className="bg-black border-b border-gray-700 px-6 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-6">
@@ -185,7 +136,8 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
               <span className="text-sm font-medium text-green-400">SYSTEM OPERATIONAL</span>
             </div>
             <div className="text-sm text-gray-400">
-              {currentTime.toLocaleTimeString('en-GB', { hour12: false })} • {currentTime.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              {currentTime.toLocaleTimeString('en-GB', { hour12: false })} •{' '}
+              {currentTime.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -203,7 +155,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
 
       {/* Main Content */}
       <div className="flex-1 overflow-hidden flex">
-        {/* Left Panel - Active Incidents */}
+        {/* Left Panel — Active Incidents */}
         <div className="w-1/2 border-r border-gray-700 flex flex-col">
           <div className="bg-gray-800 border-b border-gray-700 px-6 py-4">
             <div className="flex items-center justify-between">
@@ -217,7 +169,12 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                   <Phone className="h-4 w-4 mr-2" />
                   NEW CALL
                 </Button>
-                <Button size="sm" variant="outline" className="border-gray-600 text-gray-300 hover:bg-gray-700" onClick={() => onNavigate('map-view')}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-gray-600 text-gray-300 hover:bg-gray-700"
+                  onClick={() => onNavigate ? onNavigate('map-view') : undefined}
+                >
                   <MapIcon className="h-4 w-4 mr-2" />
                   MAP VIEW
                 </Button>
@@ -226,13 +183,15 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {incidents.map((incident) => (
-              <Card 
-                key={incident.id} 
+            {incidents
+              .filter((i: Incident) => i.status !== 'completed' && i.status !== 'cancelled')
+              .map((incident: Incident) => (
+              <Card
+                key={incident.id}
                 className={`bg-gray-800 border-2 ${
-                  incident.priority === 'critical' 
-                    ? 'border-red-600 shadow-lg shadow-red-900/50' 
-                    : incident.priority === 'urgent'
+                  incident.priority === 'critical'
+                    ? 'border-red-600 shadow-lg shadow-red-900/50'
+                    : incident.priority === 'urgent' || incident.priority === 'high'
                     ? 'border-orange-600'
                     : 'border-gray-600'
                 } hover:shadow-xl transition-all cursor-pointer`}
@@ -245,12 +204,12 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                         {incident.priority.toUpperCase()}
                       </Badge>
                       <Badge className={`${getStatusColor(incident.status)} text-xs font-semibold border`}>
-                        {incident.status.replace('_', ' ').toUpperCase()}
+                        {incident.status.replace(/_/g, ' ').toUpperCase()}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-2 text-white">
                       <Clock className="h-4 w-4" />
-                      <span className="font-mono text-sm font-bold">{incident.elapsed}</span>
+                      <span className="font-mono text-sm font-bold">{getElapsed(incident.callTime)}</span>
                     </div>
                   </div>
 
@@ -259,42 +218,39 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                       <h3 className="font-bold text-white text-base mb-1">{incident.type}</h3>
                       <div className="flex items-center gap-2 text-gray-300 text-sm">
                         <MapPin className="h-3.5 w-3.5" />
-                        <span>{incident.location}</span>
-                        {incident.distance && (
-                          <Badge variant="outline" className="text-xs border-gray-600 text-gray-400">
-                            {incident.distance}
-                          </Badge>
-                        )}
+                        <span>{incident.location.address}</span>
                       </div>
                     </div>
 
-                    {incident.ambulance && (
+                    {incident.assignedAmbulance && (
                       <div className="flex items-center gap-2 text-sm">
                         <Ambulance className="h-3.5 w-3.5 text-blue-400" />
-                        <span className="text-blue-400 font-medium">{incident.ambulance}</span>
-                        <span className="text-gray-400">• {incident.crew}</span>
+                        <span className="text-blue-400 font-medium">{incident.assignedAmbulance}</span>
+                        {incident.crew.length > 0 && (
+                          <span className="text-gray-400">• {incident.crew.join(', ')}</span>
+                        )}
                       </div>
                     )}
 
-                    {incident.status === 'new' && (
+                    {incident.status === 'incoming' && (
                       <div className="mt-3 pt-3 border-t border-gray-700 flex gap-2">
-                        <Button 
-                          size="sm" 
+                        <Button
+                          size="sm"
                           className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold"
                           onClick={(e) => {
-                            e.stopPropagation(); // Prevent card click
-                            // Handle dispatch logic here
+                            e.stopPropagation();
+                            setDispatchingIncidentId(incident.id);
                           }}
                         >
                           <Zap className="h-3.5 w-3.5 mr-1" />
                           DISPATCH NOW
                         </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="border-gray-600 text-gray-300 hover:bg-gray-700" 
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-gray-600 text-gray-300 hover:bg-gray-700"
                           onClick={(e) => {
-                            e.stopPropagation(); // Prevent double trigger
+                            e.stopPropagation();
                             setSelectedIncident(incident);
                           }}
                         >
@@ -307,18 +263,18 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
               </Card>
             ))}
 
-            {incidents.length === 0 && (
+            {activeIncidents === 0 && (
               <div className="flex flex-col items-center justify-center h-64 text-gray-500">
                 <CheckCircle2 className="h-16 w-16 mb-4" />
                 <p className="text-lg font-medium">No Active Incidents</p>
-                <p className="text-sm">All clear - System ready</p>
+                <p className="text-sm">All clear — System ready</p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Panel - Resource Status */}
-        <div className="w-1/2 flex flex-col bg-gray-850">
+        {/* Right Panel — Resource Status */}
+        <div className="w-1/2 flex flex-col">
           <div className="bg-gray-800 border-b border-gray-700 px-6 py-4">
             <div className="flex items-center gap-3">
               <Ambulance className="h-5 w-5 text-blue-500" />
@@ -340,7 +296,6 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                 </div>
               </CardContent>
             </Card>
-
             <Card className="bg-yellow-900/30 border-yellow-700">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
@@ -354,7 +309,6 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                 </div>
               </CardContent>
             </Card>
-
             <Card className="bg-blue-900/30 border-blue-700">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
@@ -373,64 +327,49 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
           {/* Ambulance List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {ambulances.map((ambulance) => (
-              <Card 
+              <Card
                 key={ambulance.id}
                 className={`bg-gray-800 border ${
-                  ambulance.status === 'available'
-                    ? 'border-green-600'
-                    : ambulance.status === 'offline'
-                    ? 'border-gray-600'
-                    : 'border-yellow-600'
+                  ambulance.status === 'available' ? 'border-green-600' : 'border-yellow-600'
                 } hover:shadow-lg transition-all`}
               >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <Ambulance className={`h-5 w-5 ${
-                        ambulance.status === 'available' ? 'text-green-400' : 
-                        ambulance.status === 'offline' ? 'text-gray-400' : 
-                        'text-yellow-400'
+                        ambulance.status === 'available' ? 'text-green-400' : 'text-yellow-400'
                       }`} />
                       <span className="font-bold text-white text-lg">{ambulance.callSign}</span>
                     </div>
                     <Badge className={`${getStatusColor(ambulance.status)} font-semibold border`}>
-                      {ambulance.status.replace('_', ' ').toUpperCase()}
+                      {ambulance.status.replace(/_/g, ' ').toUpperCase()}
                     </Badge>
                   </div>
 
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-gray-300">
                       <Navigation className="h-3.5 w-3.5" />
-                      <span>{ambulance.location}</span>
+                      <span>{ambulance.base}</span>
                     </div>
-
-                    <div className="flex items-center gap-2 text-gray-300">
-                      <Users className="h-3.5 w-3.5" />
-                      <span>{ambulance.crew.join(', ')}</span>
-                    </div>
-
-                    {ambulance.currentIncident && (
-                      <div className="mt-2 p-2 bg-yellow-900/30 border border-yellow-700 rounded">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-yellow-400 font-medium">
-                            {ambulance.currentIncident}
-                          </span>
-                          {ambulance.eta && (
-                            <span className="text-xs text-white font-bold">ETA: {ambulance.eta}</span>
-                          )}
-                        </div>
+                    {ambulance.crew.length > 0 && (
+                      <div className="flex items-center gap-2 text-gray-300">
+                        <Users className="h-3.5 w-3.5" />
+                        <span>{ambulance.crew.join(', ')}</span>
                       </div>
                     )}
                   </div>
 
-                  {ambulance.status === 'available' && (
-                    <Button 
-                      size="sm" 
-                      className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white font-semibold"
+                  <div className="mt-3 pt-3 border-t border-gray-700">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full border-gray-600 text-gray-300 hover:bg-blue-900/40 hover:border-blue-500 hover:text-blue-300 transition-colors"
+                      onClick={() => navigate(`/map-view?focus=${ambulance.callSign}`)}
                     >
-                      ASSIGN TO INCIDENT
+                      <LocateFixed className="h-3.5 w-3.5 mr-2" />
+                      Locate on Map
                     </Button>
-                  )}
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -444,27 +383,50 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
           <span><kbd className="px-2 py-1 bg-gray-800 rounded">Ctrl+N</kbd> New Incident</span>
           <span><kbd className="px-2 py-1 bg-gray-800 rounded">Ctrl+M</kbd> Map View</span>
           <span><kbd className="px-2 py-1 bg-gray-800 rounded">Ctrl+D</kbd> Dispatch</span>
-          <span><kbd className="px-2 py-1 bg-gray-800 rounded">F1</kbd> Help</span>
         </div>
       </div>
 
-      {/* New Incident Form */}
+      {/* Dispatch Assignment Dialog */}
+      <DispatchAssignmentDialog
+        incidentId={dispatchingIncidentId || ''}
+        incidentType={dispatchingIncident?.type || ''}
+        incidentLocation={dispatchingIncident?.location.address || ''}
+        open={dispatchingIncidentId !== null}
+        onClose={() => setDispatchingIncidentId(null)}
+        onAssign={(ambulanceId, crew) => {
+          if (dispatchingIncidentId) {
+            dispatchIncident(dispatchingIncidentId, ambulanceId, crew, currentUser?.name || 'Dispatcher');
+            setDispatchingIncidentId(null);
+          }
+        }}
+      />
+
+      {/* New Incident Form — calls real API */}
       <NewIncidentForm
         open={showNewIncident}
         onClose={() => setShowNewIncident(false)}
-        onSubmit={(newIncident) => {
-          // Convert the new incident to match the ActiveIncident interface
-          const activeIncident: ActiveIncident = {
-            id: newIncident.id,
-            priority: newIncident.priority,
-            type: newIncident.type,
-            location: newIncident.location.address,
-            status: 'new',
-            elapsed: '00:00',
-            caller: newIncident.caller.name,
-          };
-          setIncidents([activeIncident, ...incidents]);
-          setShowNewIncident(false);
+        onSubmit={async (formData: Record<string, any>) => {
+          try {
+            const created = await createIncident({
+              type: formData.type,
+              priority: formData.priority,
+              location: { address: formData.location.address },
+              patientInfo: formData.patient ?? {},
+              description: formData.emergencyCallSummary || '',
+              notes: formData.notes || '',
+              status: 'incoming',
+              callTime: new Date().toISOString(),
+              assignedAmbulance: null,
+              crew: [],
+              timeline: [],
+            } as any);
+            addIncident(created);
+            setShowNewIncident(false);
+            setDispatchingIncidentId(created.id);
+          } catch {
+            // If API fails, still close the form
+            setShowNewIncident(false);
+          }
         }}
       />
 
@@ -473,6 +435,16 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
         open={selectedIncident !== null}
         onClose={() => setSelectedIncident(null)}
         incident={selectedIncident}
+        onDispatch={(incidentId, ambulanceId, crewIds) => {
+          dispatchIncident(incidentId, ambulanceId, crewIds, currentUser?.name || 'Dispatcher');
+          setSelectedIncident(null);
+        }}
+        onReassign={async (incidentId, ambulanceId, crewIds) => {
+          const updated = await reassignAmbulance(incidentId, ambulanceId, crewIds, currentUser?.name || 'Dispatcher');
+          if (updated) {
+            setSelectedIncident(null);
+          }
+        }}
       />
     </div>
   );

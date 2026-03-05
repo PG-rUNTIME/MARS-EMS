@@ -48,7 +48,7 @@ export interface ClaimTimelineEvent {
   performedBy: string;
   performedById: string;
   timestamp: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ClaimsOfficer {
@@ -111,5 +111,5 @@ export interface SupervisorAuditLog {
   claimId?: string;
   officerId?: string;
   timestamp: string;
-  details: Record<string, any>;
+  details: Record<string, unknown>;
 }

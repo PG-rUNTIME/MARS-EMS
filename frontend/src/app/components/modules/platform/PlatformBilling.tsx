@@ -324,12 +324,10 @@ export function PlatformBilling() {
   };
 
   const handleSendInvoice = (invoice: Invoice) => {
-    console.log('Sending invoice:', invoice.invoiceNumber);
     // In production, send email
   };
 
   const handleDownloadInvoice = (invoice: Invoice) => {
-    console.log('Downloading invoice:', invoice.invoiceNumber);
     // In production, generate PDF
   };
 

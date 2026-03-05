@@ -1,5 +1,6 @@
 import { CrewAvailabilityOverview } from '@/app/components/modules/admin/CrewAvailabilityOverview';
 import { AddCrewMemberDialog } from '@/app/components/modules/admin/AddCrewMemberDialog';
+import { CrewAssignmentDialog } from '@/app/components/modules/admin/CrewAssignmentDialog';
 import { useState } from 'react';
 import {
   Users,
@@ -230,8 +231,18 @@ export function CrewManagement() {
   const [showStatusDialog, setShowStatusDialog] = useState(false);
   const [showAddCrewDialog, setShowAddCrewDialog] = useState(false);
   const [showAuditLog, setShowAuditLog] = useState(false);
+  const [showAssignmentDialog, setShowAssignmentDialog] = useState(false);
   const [statusChangeReason, setStatusChangeReason] = useState('');
   const [newStatus, setNewStatus] = useState<CrewMember['dutyStatus']>('on_duty');
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    role: '' as CrewMember['role'],
+    certificationLevel: '',
+    phone: '',
+    email: '',
+    base: '',
+  });
 
   const filteredCrew = crewMembers.filter(crew => {
     const matchesSearch = searchQuery === '' ||
@@ -348,6 +359,16 @@ export function CrewManagement() {
   const expiredCertsCount = crewMembers.reduce((acc, crew) => 
     acc + crew.certifications.filter(cert => cert.status === 'expired').length, 0
   );
+
+  const handleEditSave = () => {
+    if (!selectedCrew || !editForm.name.trim()) return;
+    setCrewMembers(crewMembers.map(crew =>
+      crew.id === selectedCrew.id
+        ? { ...crew, ...editForm }
+        : crew
+    ));
+    setShowEditDialog(false);
+  };
 
   const handleAddCrew = (crewData: any) => {
     const newCrew: CrewMember = {
@@ -545,7 +566,18 @@ export function CrewManagement() {
                             Change Duty Status
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => {
+                            setSelectedCrew(crew);
+                            setEditForm({
+                              name: crew.name,
+                              role: crew.role,
+                              certificationLevel: crew.certificationLevel,
+                              phone: crew.phone,
+                              email: crew.email,
+                              base: crew.base,
+                            });
+                            setShowEditDialog(true);
+                          }}>
                             <Edit className="h-4 w-4 mr-2" />
                             Edit Profile
                           </DropdownMenuItem>
@@ -931,10 +963,132 @@ export function CrewManagement() {
       </Dialog>
 
       {/* Add Crew Member Dialog */}
-      <AddCrewMemberDialog 
-        open={showAddCrewDialog} 
-        onOpenChange={setShowAddCrewDialog} 
-        onAdd={handleAddCrew} 
+      <CrewAssignmentDialog
+        open={showAssignmentDialog}
+        onClose={() => setShowAssignmentDialog(false)}
+        baseName="All Bases"
+        baseCode="ALL"
+        crewMembers={crewMembers}
+        allBases={[
+          { id: 'base-1', name: 'Harare Central', code: 'Harare Central' },
+          { id: 'base-2', name: 'Bulawayo', code: 'Bulawayo' },
+          { id: 'base-3', name: 'Chitungwiza', code: 'Chitungwiza' },
+          { id: 'base-4', name: 'Mutare', code: 'Mutare' },
+        ]}
+        onAssignCrew={(crewId, baseCode) => {
+          setCrewMembers(prev =>
+            prev.map(c => c.id === crewId ? { ...c, base: baseCode } : c)
+          );
+        }}
+        onUnassignCrew={(crewId) => {
+          setCrewMembers(prev =>
+            prev.map(c => c.id === crewId ? { ...c, assignedAmbulance: undefined } : c)
+          );
+        }}
+      />
+      {/* Edit Profile Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Profile</DialogTitle>
+            <DialogDescription>
+              Update crew member details for {selectedCrew?.id}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <Label>Full Name <span className="text-red-600">*</span></Label>
+              <Input
+                value={editForm.name}
+                onChange={(e: { target: { value: string } }) => setEditForm({ ...editForm, name: e.target.value })}
+                placeholder="Full name"
+              />
+            </div>
+
+            <div>
+              <Label>Role</Label>
+              <Select value={editForm.role} onValueChange={(v: string) => setEditForm({ ...editForm, role: v as CrewMember['role'] })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="doctor">Doctor</SelectItem>
+                  <SelectItem value="paramedic">Paramedic</SelectItem>
+                  <SelectItem value="emt">EMT</SelectItem>
+                  <SelectItem value="driver">Driver</SelectItem>
+                  <SelectItem value="supervisor">Supervisor</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label>Certification Level</Label>
+              <Input
+                value={editForm.certificationLevel}
+                onChange={(e: { target: { value: string } }) => setEditForm({ ...editForm, certificationLevel: e.target.value })}
+                placeholder="e.g. Advanced Life Support"
+              />
+            </div>
+
+            <div>
+              <Label>Phone</Label>
+              <Input
+                value={editForm.phone}
+                onChange={(e: { target: { value: string } }) => setEditForm({ ...editForm, phone: e.target.value })}
+                placeholder="+263 77 xxx xxxx"
+              />
+            </div>
+
+            <div>
+              <Label>Email</Label>
+              <Input
+                value={editForm.email}
+                onChange={(e: { target: { value: string } }) => setEditForm({ ...editForm, email: e.target.value })}
+                placeholder="name@mars.co.zw"
+                type="email"
+              />
+            </div>
+
+            <div>
+              <Label>Base</Label>
+              <Select value={editForm.base} onValueChange={(v: string) => setEditForm({ ...editForm, base: v })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Harare Central">Harare Central</SelectItem>
+                  <SelectItem value="Bulawayo">Bulawayo</SelectItem>
+                  <SelectItem value="Chitungwiza">Chitungwiza</SelectItem>
+                  <SelectItem value="Mutare">Mutare</SelectItem>
+                  <SelectItem value="Avondale">Avondale</SelectItem>
+                  <SelectItem value="Eastlea">Eastlea</SelectItem>
+                  <SelectItem value="Borrowdale">Borrowdale</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEditSave}
+              disabled={!editForm.name.trim()}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              <CheckCircle2 className="h-4 w-4 mr-2" />
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AddCrewMemberDialog
+        open={showAddCrewDialog}
+        onOpenChange={setShowAddCrewDialog}
+        onAdd={handleAddCrew}
       />
     </div>
   );

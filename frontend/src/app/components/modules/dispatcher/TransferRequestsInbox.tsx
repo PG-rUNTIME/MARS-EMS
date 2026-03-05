@@ -32,56 +32,7 @@ export function TransferRequestsInbox() {
   const [responseType, setResponseType] = useState<'accept' | 'decline' | null>(null);
   const [declineReason, setDeclineReason] = useState('');
 
-  const [transferRequests, setTransferRequests] = useState<IncidentTransferRequest[]>([
-    {
-      id: 'TR-001',
-      originTenantId: 'SWIFT-001',
-      originTenantName: 'SwiftResponse Kenya',
-      receivingTenantId: 'MARS-001',
-      receivingTenantName: 'MARS EMS Zimbabwe',
-      payload: {
-        incidentId: 'INC-2024-1234',
-        incidentType: 'Cardiac Arrest',
-        priority: 'critical',
-        location: {
-          address: '123 Main Street, Nairobi, Kenya',
-          coordinates: { lat: -1.2921, lng: 36.8219 },
-        },
-        timeCreated: '2026-01-19T14:32:00Z',
-        patientSummary: 'Adult male, 55y, suspected myocardial infarction, unconscious, CPR in progress',
-        estimatedResponseTime: '15 minutes',
-      },
-      status: 'pending',
-      requestedAt: '2026-01-19T14:35:00Z',
-      requestedBy: 'DISP-SWIFT-01',
-      requestedByName: 'Sarah Kimani',
-      expiresAt: '2026-01-19T15:05:00Z',
-    },
-    {
-      id: 'TR-002',
-      originTenantId: 'RAPID-001',
-      originTenantName: 'RapidMed Nigeria',
-      receivingTenantId: 'MARS-001',
-      receivingTenantName: 'MARS EMS Zimbabwe',
-      payload: {
-        incidentId: 'INC-2024-5678',
-        incidentType: 'Severe Trauma',
-        priority: 'high',
-        location: {
-          address: '456 Lagos Road, Victoria Island, Lagos',
-          coordinates: { lat: 6.4281, lng: 3.4219 },
-        },
-        timeCreated: '2026-01-19T13:15:00Z',
-        patientSummary: 'Female, 32y, motor vehicle accident, multiple injuries, conscious',
-        estimatedResponseTime: '20 minutes',
-      },
-      status: 'pending',
-      requestedAt: '2026-01-19T13:20:00Z',
-      requestedBy: 'DISP-RAPID-03',
-      requestedByName: 'Chinedu Okafor',
-      expiresAt: '2026-01-19T13:50:00Z',
-    },
-  ]);
+  const [transferRequests, setTransferRequests] = useState<IncidentTransferRequest[]>([]);
 
   const handleResponse = () => {
     if (!selectedRequest || !responseType) return;

@@ -1,6 +1,8 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { login as authLogin, logout as authLogout, getStoredSession } from '@/app/services/auth';
 
-export type UserRole = 'platform-admin' | 'admin' | 'inventory' | 'claims' | 'claims-supervisor' | 'dispatcher' | 'driver';
+// Role names match the DB enum exactly (underscore, not hyphen)
+export type UserRole = 'platform_admin' | 'admin' | 'inventory' | 'claims' | 'claims_supervisor' | 'dispatcher' | 'driver';
 
 export interface User {
   id: string;
@@ -8,26 +10,25 @@ export interface User {
   email: string;
   role: UserRole;
   avatar?: string;
-  tenantId?: string; // For tenant-level users
-  tenantName?: string; // For display purposes
+  tenantId?: string;
+  tenantName?: string;
 }
 
 interface RoleContextType {
-  currentUser: User;
-  setCurrentUser: (user: User) => void;
+  currentUser: User | null;
   hasAccess: (module: string) => boolean;
   isAuthenticated: boolean;
-  login: (role: UserRole) => void;
-  logout: () => void;
+  isLoadingSession: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 // Permission matrix - defines which roles can access which modules
-const PERMISSIONS: Record<UserRole, string[]> = {
-  'platform-admin': [
+export const PERMISSIONS: Record<UserRole, string[]> = {
+  platform_admin: [
     'platform-dashboard',
     'platform-organizations',
     'platform-relationships',
-    'platform-analytics',
     'platform-settings',
     'platform-audit',
     'platform-billing',
@@ -49,16 +50,12 @@ const PERMISSIONS: Record<UserRole, string[]> = {
     'ambulance-inventory',
   ],
   claims: [
-    'dashboard',
     'claims',
     'documents',
     'digitization',
   ],
-  'claims-supervisor': [
-    'dashboard',
+  claims_supervisor: [
     'claims',
-    'claims-oversight',
-    'claims-analytics',
     'audit',
   ],
   dispatcher: [
@@ -66,12 +63,9 @@ const PERMISSIONS: Record<UserRole, string[]> = {
     'incidents',
     'map-view',
     'events',
-    'membership-verify',
-    'handover',
     'transfer-requests',
   ],
   driver: [
-    'dashboard',
     'assigned-incidents',
     'patient-care-report',
     'inventory-usage',
@@ -80,85 +74,42 @@ const PERMISSIONS: Record<UserRole, string[]> = {
   ],
 };
 
-export const defaultUsers: Record<UserRole, User> = {
-  'platform-admin': {
-    id: 'platform-admin-001',
-    name: 'Marcus Chen',
-    email: 'marcus.chen@emsplatform.io',
-    role: 'platform-admin',
-  },
-  admin: {
-    id: 'admin-001',
-    name: 'Sarah Moyo',
-    email: 'sarah.moyo@mars.co.zw',
-    role: 'admin',
-    tenantId: 'MARS-001',
-    tenantName: 'MARS EMS Zimbabwe',
-  },
-  inventory: {
-    id: 'inv-001',
-    name: 'John Ncube',
-    email: 'john.ncube@mars.co.zw',
-    role: 'inventory',
-    tenantId: 'MARS-001',
-    tenantName: 'MARS EMS Zimbabwe',
-  },
-  claims: {
-    id: 'claims-001',
-    name: 'Grace Mutasa',
-    email: 'grace.mutasa@mars.co.zw',
-    role: 'claims',
-    tenantId: 'MARS-001',
-    tenantName: 'MARS EMS Zimbabwe',
-  },
-  'claims-supervisor': {
-    id: 'claims-supervisor-001',
-    name: 'Alice Moyo',
-    email: 'alice.moyo@mars.co.zw',
-    role: 'claims-supervisor',
-    tenantId: 'MARS-001',
-    tenantName: 'MARS EMS Zimbabwe',
-  },
-  dispatcher: {
-    id: 'disp-001',
-    name: 'Michael Banda',
-    email: 'michael.banda@mars.co.zw',
-    role: 'dispatcher',
-    tenantId: 'MARS-001',
-    tenantName: 'MARS EMS Zimbabwe',
-  },
-  driver: {
-    id: 'driver-001',
-    name: 'David Mutasa',
-    email: 'david.mutasa@mars.co.zw',
-    role: 'driver',
-    tenantId: 'MARS-001',
-    tenantName: 'MARS EMS Zimbabwe',
-  },
-};
-
 const RoleContext = createContext<RoleContextType | undefined>(undefined);
 
 export function RoleProvider({ children }: { children: ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<User>(defaultUsers.admin);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoadingSession, setIsLoadingSession] = useState(true);
+
+  // Restore session from localStorage on mount (B3: session persistence)
+  useEffect(() => {
+    const session = getStoredSession();
+    if (session) {
+      setCurrentUser(session.user);
+      setIsAuthenticated(true);
+    }
+    setIsLoadingSession(false);
+  }, []);
 
   const hasAccess = (module: string): boolean => {
+    if (!currentUser) return false;
     return PERMISSIONS[currentUser.role]?.includes(module) || false;
   };
 
-  const login = (role: UserRole) => {
-    setCurrentUser(defaultUsers[role]);
+  const login = async (email: string, password: string): Promise<void> => {
+    const { user } = await authLogin({ email, password });
+    setCurrentUser(user);
     setIsAuthenticated(true);
   };
 
-  const logout = () => {
+  const logout = async (): Promise<void> => {
+    await authLogout();
+    setCurrentUser(null);
     setIsAuthenticated(false);
-    setCurrentUser(defaultUsers.admin);
   };
 
   return (
-    <RoleContext.Provider value={{ currentUser, setCurrentUser, hasAccess, isAuthenticated, login, logout }}>
+    <RoleContext.Provider value={{ currentUser, hasAccess, isAuthenticated, isLoadingSession, login, logout }}>
       {children}
     </RoleContext.Provider>
   );
@@ -171,5 +122,3 @@ export function useRole() {
   }
   return context;
 }
-
-export { PERMISSIONS };

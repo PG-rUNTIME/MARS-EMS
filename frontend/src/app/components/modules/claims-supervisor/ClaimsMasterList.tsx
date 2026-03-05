@@ -387,7 +387,7 @@ export function ClaimsMasterList() {
             <div className="w-28">Status</div>
             <div className="w-24 text-center">Aging</div>
             <div className="w-24 text-center">SLA</div>
-            <div className="w-24 text-center">Actions</div>
+            <div className="w-36 text-center">Actions</div>
           </div>
         </CardContent>
       </Card>
@@ -462,10 +462,11 @@ export function ClaimsMasterList() {
                   </Badge>
                 </div>
 
-                <div className="w-24 text-center">
+                <div className="w-24 text-center flex gap-1 justify-center">
                   <Button
                     variant="ghost"
                     size="sm"
+                    title="View Details"
                     onClick={() => {
                       setSelectedClaim(claim);
                       setShowClaimDetail(true);
@@ -473,6 +474,40 @@ export function ClaimsMasterList() {
                   >
                     <Eye className="h-4 w-4" />
                   </Button>
+                  {(claim.status === 'submitted' || claim.status === 'in-progress') && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Approve"
+                        className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                        onClick={() => {
+                          setClaims(prev =>
+                            prev.map(c =>
+                              c.id === claim.id ? { ...c, status: 'paid' as ClaimStatus, updatedAt: new Date().toISOString() } : c
+                            )
+                          );
+                        }}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Reject"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => {
+                          setClaims(prev =>
+                            prev.map(c =>
+                              c.id === claim.id ? { ...c, status: 'rejected' as ClaimStatus, updatedAt: new Date().toISOString() } : c
+                            )
+                          );
+                        }}
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -506,8 +541,33 @@ export function ClaimsMasterList() {
         claimIds={selectedClaims}
         officers={officers}
         onReassign={(officerId, reason) => {
-          // Handle reassignment
-          console.log('Reassigning claims', selectedClaims, 'to officer', officerId, 'reason:', reason);
+          // Update claim assignments in local state (A5 fix)
+          const officer = officers.find(o => o.id === officerId);
+          setClaims(prev =>
+            prev.map(claim =>
+              selectedClaims.includes(claim.id)
+                ? {
+                    ...claim,
+                    assignedOfficerId: officerId,
+                    assignedOfficer: officer?.name || officerId,
+                    updatedAt: new Date().toISOString(),
+                    reassignmentHistory: [
+                      ...claim.reassignmentHistory,
+                      {
+                        id: `RSN-${Date.now()}`,
+                        fromOfficerId: claim.assignedOfficerId,
+                        fromOfficerName: claim.assignedOfficer,
+                        toOfficerId: officerId,
+                        toOfficerName: officer?.name || officerId,
+                        reason,
+                        reassignedBy: 'Supervisor',
+                        timestamp: new Date().toISOString(),
+                      },
+                    ],
+                  }
+                : claim
+            )
+          );
           setShowReassignDialog(false);
           setSelectedClaims([]);
         }}

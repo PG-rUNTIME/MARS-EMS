@@ -197,21 +197,6 @@ export function InventoryDispatch() {
       })),
     }));
     
-    console.log('Dispatching inventory:', {
-      dispatchType,
-      destination: ambulance?.callSign,
-      items: items.map(item => ({
-        itemId: item.itemId,
-        batches: item.batches.map(batch => ({
-          batchNumber: batch.batchNumber,
-          quantity: batch.quantity,
-          expiryDate: batch.expiryDate,
-        })),
-      })),
-      totalQuantity: getTotalDispatchQuantity(),
-      notes: dispatchNotes,
-      timestamp: new Date().toISOString(),
-    });
     
     setShowConfirmDialog(false);
     // Reset form

@@ -77,7 +77,6 @@ export function PlatformSettings() {
     setIsSaving(true);
     setTimeout(() => {
       setIsSaving(false);
-      console.log('Settings saved successfully');
     }, 1500);
   };
 

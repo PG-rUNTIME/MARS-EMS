@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 
 export function Events() {
-  const [events, setEvents] = useState<Event[]>(mockEvents);
+  const [events, setEvents] = useState<Event[]>([]);
   const [activeTab, setActiveTab] = useState('upcoming');
   const [showScheduleForm, setShowScheduleForm] = useState(false);
 

@@ -147,7 +147,6 @@ export function InventoryReport({ onBack, reportType = 'summary', reportPeriod =
   };
 
   const handleExport = () => {
-    console.log('Exporting report...');
     // Implement export logic (CSV, PDF, etc.)
   };
 

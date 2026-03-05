@@ -1,8 +1,8 @@
-import { 
-  AlertCircle, 
-  MapPin, 
-  Clock, 
-  Phone, 
+import {
+  AlertCircle,
+  MapPin,
+  Clock,
+  Phone,
   User,
   Ambulance,
   Users,
@@ -11,20 +11,26 @@ import {
   Activity,
   Calendar,
   X,
-  Map as MapIcon
+  Map as MapIcon,
+  ShieldAlert,
+  CheckCircle2
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/app/components/ui/dialog';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
+import { Label } from '@/app/components/ui/label';
+import { Textarea } from '@/app/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/components/ui/select';
 import { useState } from 'react';
 import { DispatchAssignmentDialog } from '@/app/components/modules/dispatcher/DispatchAssignmentDialog';
+import { submitEscalation } from '@/app/services/hospitals';
 
 interface ActiveIncident {
   id: string;
   priority: 'critical' | 'urgent' | 'routine';
   type: string;
   location: string;
-  status: 'new' | 'dispatched' | 'en_route' | 'on_scene' | 'transporting' | 'completed';
+  status: 'new' | 'incoming' | 'dispatched' | 'en_route' | 'on_scene' | 'transporting' | 'at_hospital' | 'completed';
   crew?: string;
   ambulance?: string;
   elapsed: string;
@@ -36,9 +42,13 @@ interface IncidentDetailsDialogProps {
   incident: ActiveIncident | null;
   open: boolean;
   onClose: () => void;
+  /** Called when dispatching a fresh (incoming/new) incident */
+  onDispatch?: (incidentId: string, ambulanceId: string, crewIds: string[]) => void;
+  /** Called when reassigning an already-dispatched incident */
+  onReassign?: (incidentId: string, ambulanceId: string, crewIds: string[]) => void;
 }
 
-export function IncidentDetailsDialog({ incident, open, onClose }: IncidentDetailsDialogProps) {
+export function IncidentDetailsDialog({ incident, open, onClose, onDispatch, onReassign }: IncidentDetailsDialogProps) {
   if (!incident) return null;
 
   const getPriorityColor = (priority: string) => {
@@ -78,10 +88,41 @@ export function IncidentDetailsDialog({ incident, open, onClose }: IncidentDetai
   };
 
   const [isDispatchAssignmentOpen, setDispatchAssignmentOpen] = useState(false);
+  const [showEscalateDialog, setShowEscalateDialog] = useState(false);
+  const [escalateTo, setEscalateTo] = useState<'supervisor' | 'police' | 'fire'>('supervisor');
+  const [escalateReason, setEscalateReason] = useState('');
+  const [escalating, setEscalating] = useState(false);
+  const [escalated, setEscalated] = useState(false);
 
-  const handleAssignment = (ambulanceId: string, crew: string[]) => {
-    console.log('Assigned:', ambulanceId, crew);
-    // This would update the incident status in the parent component
+  const isUnassigned = incident.status === 'new' || incident.status === 'incoming';
+  const isReassignable = !isUnassigned && !!incident.ambulance &&
+    (incident.status === 'dispatched' || incident.status === 'en_route' || incident.status === 'on_scene');
+
+  const handleAssignment = (ambulanceId: string, crewIds: string[]) => {
+    if (isUnassigned && onDispatch) {
+      onDispatch(incident.id, ambulanceId, crewIds);
+    } else if (isReassignable && onReassign) {
+      onReassign(incident.id, ambulanceId, crewIds);
+    }
+    setDispatchAssignmentOpen(false);
+  };
+
+  const handleEscalate = async () => {
+    if (!escalateReason.trim()) return;
+    setEscalating(true);
+    try {
+      await submitEscalation(incident.id, { escalated_to: escalateTo, reason: escalateReason });
+      setEscalated(true);
+      setTimeout(() => {
+        setShowEscalateDialog(false);
+        setEscalated(false);
+        setEscalateReason('');
+      }, 1500);
+    } catch {
+      // fail silently — log stub will have recorded it
+    } finally {
+      setEscalating(false);
+    }
   };
 
   return (
@@ -288,12 +329,12 @@ export function IncidentDetailsDialog({ incident, open, onClose }: IncidentDetai
 
             {/* Action Buttons */}
             <div className="border-t pt-6 flex gap-3">
-              {incident.status === 'new' ? (
+              {isUnassigned ? (
                 <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold" onClick={() => setDispatchAssignmentOpen(true)}>
                   <Ambulance className="h-4 w-4 mr-2" />
                   Dispatch Unit
                 </Button>
-              ) : incident.ambulance && (incident.status === 'dispatched' || incident.status === 'en_route') ? (
+              ) : isReassignable ? (
                 <Button variant="outline" className="flex-1 border-blue-600 text-blue-600 hover:bg-blue-50" onClick={() => setDispatchAssignmentOpen(true)}>
                   <Ambulance className="h-4 w-4 mr-2" />
                   Modify Assignment
@@ -306,6 +347,14 @@ export function IncidentDetailsDialog({ incident, open, onClose }: IncidentDetai
               <Button variant="outline" className="flex-1">
                 <Phone className="h-4 w-4 mr-2" />
                 Contact Caller
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 border-orange-500 text-orange-600 hover:bg-orange-50"
+                onClick={() => setShowEscalateDialog(true)}
+              >
+                <ShieldAlert className="h-4 w-4 mr-2" />
+                Escalate
               </Button>
             </div>
 
@@ -327,6 +376,65 @@ export function IncidentDetailsDialog({ incident, open, onClose }: IncidentDetai
         onClose={() => setDispatchAssignmentOpen(false)}
         onAssign={handleAssignment}
       />
+
+      {/* Escalation Dialog */}
+      <Dialog open={showEscalateDialog} onOpenChange={(v) => { if (!v) { setShowEscalateDialog(false); setEscalated(false); setEscalateReason(''); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-orange-600">
+              <ShieldAlert className="h-5 w-5" />
+              Escalate Incident {incident.id}
+            </DialogTitle>
+            <DialogDescription>
+              Notify supervisor, police, or fire brigade. An SMS will be sent to the relevant contact.
+            </DialogDescription>
+          </DialogHeader>
+
+          {escalated ? (
+            <div className="py-8 flex flex-col items-center gap-3">
+              <CheckCircle2 className="h-12 w-12 text-green-500" />
+              <p className="font-semibold text-green-700">Escalation sent</p>
+            </div>
+          ) : (
+            <div className="space-y-4 mt-2">
+              <div>
+                <Label className="text-sm font-medium">Escalate to</Label>
+                <Select value={escalateTo} onValueChange={(v) => setEscalateTo(v as typeof escalateTo)}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="supervisor">Supervisor / Dispatcher on duty</SelectItem>
+                    <SelectItem value="police">Zimbabwe Police (+263 242 777 777)</SelectItem>
+                    <SelectItem value="fire">Fire Brigade (+263 242 783 981)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm font-medium">Reason *</Label>
+                <Textarea
+                  value={escalateReason}
+                  onChange={(e) => setEscalateReason(e.target.value)}
+                  placeholder="e.g. Scene unsafe, patient deteriorating, additional resources required..."
+                  className="mt-1 min-h-[80px]"
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <Button
+                  className="flex-1 bg-orange-600 hover:bg-orange-700"
+                  onClick={handleEscalate}
+                  disabled={!escalateReason.trim() || escalating}
+                >
+                  {escalating ? 'Sending...' : 'Send Escalation'}
+                </Button>
+                <Button variant="outline" onClick={() => setShowEscalateDialog(false)} disabled={escalating}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

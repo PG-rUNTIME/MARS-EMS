@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -10,10 +11,12 @@ import {
   ZoomOut,
   Maximize2,
   Layers,
+  RefreshCw,
 } from 'lucide-react';
-import { Card, CardContent } from '@/app/components/ui/card';
-import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
+import { getAmbulances, getAmbulanceLocations } from '@/app/services/ambulances';
+import { getHospitals, type Hospital as ApiHospital } from '@/app/services/hospitals';
+import { useAppState } from '@/app/contexts/AppStateContext';
 
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -336,15 +339,118 @@ interface MapViewProps {
   hospitals?: HospitalLocation[];
 }
 
-export function MapView({ 
-  ambulances = mockAmbulances, 
-  incidents = mockIncidents,
-  hospitals = mockHospitals 
+export function MapView({
+  ambulances: propAmbulances,
+  incidents: propIncidents,
 }: MapViewProps) {
+  const { incidents: ctxIncidents } = useAppState();
+  const [searchParams] = useSearchParams();
+  const focusCallSign = searchParams.get('focus'); // e.g. ?focus=MARS-04
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<L.Layer[]>([]);
+  const focusAppliedRef = useRef(false); // only fly once per navigation
   const [mapFilter, setMapFilter] = useState<'all' | 'traffic' | 'incidents'>('all');
+  const [liveAmbulances, setLiveAmbulances] = useState<AmbulanceLocation[]>(propAmbulances ?? mockAmbulances);
+  const [hospitals, setHospitals] = useState<HospitalLocation[]>(mockHospitals);
+  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAmbulances = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      // Fetch fleet status + live GPS in parallel
+      const [fleet, gpsData] = await Promise.all([
+        getAmbulances(),
+        getAmbulanceLocations().catch(() => []),
+      ]);
+
+      // Build GPS lookup by callSign (MARS-XX only — filter noise)
+      const gpsMap = new Map<string, typeof gpsData[0]>();
+      for (const g of gpsData) {
+        if (/^MARS-\d+$/.test(g.callSign) && g.lat !== 0 && g.lng !== 0) {
+          gpsMap.set(g.callSign, g);
+        }
+      }
+
+      const mapped: AmbulanceLocation[] = fleet.map((a: Awaited<ReturnType<typeof getAmbulances>>[0]) => {
+        const gps = gpsMap.get(a.callSign);
+        return {
+          id: a.id,
+          callSign: a.callSign,
+          status: (a.status === 'out_of_service' ? 'offline' : a.status) as AmbulanceLocation['status'],
+          location: {
+            // Prefer live GPS; fall back to DB base coords
+            lat: gps?.lat ?? a.location?.lat ?? -17.8252,
+            lng: gps?.lng ?? a.location?.lng ?? 31.0335,
+            address: a.base,
+          },
+          crew: Array.isArray(a.crew) ? a.crew : [],
+          speed: gps?.speed,
+          heading: gps?.heading,
+        };
+      });
+
+      setLiveAmbulances(mapped);
+      setLastRefresh(new Date());
+
+      // Fly to focused ambulance once after first successful load
+      if (focusCallSign && !focusAppliedRef.current && mapRef.current) {
+        const target = mapped.find(a => a.callSign === focusCallSign);
+        if (target) {
+          focusAppliedRef.current = true;
+          mapRef.current.flyTo([target.location.lat, target.location.lng], 15, { duration: 1.2 });
+        }
+      }
+    } catch {
+      // Keep previous data on error
+    } finally {
+      setRefreshing(false);
+    }
+  }, [focusCallSign]);
+
+  // Initial load + 15s auto-refresh
+  useEffect(() => {
+    loadAmbulances();
+    const interval = setInterval(loadAmbulances, 15_000);
+    return () => clearInterval(interval);
+  }, [loadAmbulances]);
+
+  // Load hospitals once on mount (data is fairly static)
+  useEffect(() => {
+    getHospitals().then((data: ApiHospital[]) => {
+      const mapped: HospitalLocation[] = data
+        .filter((h: ApiHospital) => h.lat != null && h.lng != null)
+        .map((h: ApiHospital) => ({
+          id: h.id,
+          name: h.name,
+          location: { lat: h.lat!, lng: h.lng! },
+          type: h.type,
+          capacity: h.province ?? h.city,
+        }));
+      if (mapped.length > 0) setHospitals(mapped);
+    }).catch(() => {
+      // Keep mockHospitals as fallback on error
+    });
+  }, []);
+
+  // Use real data; fall back to props/mock
+  const ambulances = liveAmbulances;
+
+  // Convert AppStateContext incidents to map format
+  const incidents: IncidentLocation[] = (propIncidents ?? ctxIncidents)
+    .filter(i => i.status !== 'completed' && i.status !== 'cancelled' && i.location?.lat && i.location?.lng)
+    .map(i => ({
+      id: i.id,
+      type: i.type,
+      priority: (i.priority === 'high' ? 'urgent' : i.priority === 'low' ? 'routine' : i.priority) as IncidentLocation['priority'],
+      location: {
+        lat: i.location.lat,
+        lng: i.location.lng,
+        address: i.location.address,
+      },
+      status: i.status,
+    }));
 
   const availableAmbulances = ambulances.filter(a => a.status === 'available');
   const dispatchedAmbulances = ambulances.filter(a => a.status === 'dispatched' || a.status === 'on_scene' || a.status === 'transporting');
@@ -574,53 +680,55 @@ export function MapView({
         </Button>
       </div>
 
-      {/* Legend */}
-      <Card className="absolute bottom-6 left-6 z-[1000] bg-gray-800 border-gray-700 text-white">
-        <CardContent className="p-4">
-          <div className="text-center mb-4">
-            <h3 className="text-lg font-bold mb-1">Live Map View</h3>
-            <p className="text-xs text-gray-400">Real-time tracking with GPS integration</p>
-          </div>
+      {/* Legend — compact horizontal bar */}
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-4 bg-gray-900/90 backdrop-blur-sm border border-gray-700 rounded-full px-5 py-2 text-white text-xs shadow-lg">
+        {/* Refresh + timestamp */}
+        <button
+          onClick={loadAmbulances}
+          disabled={refreshing}
+          className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors"
+          title="Refresh now"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          <span>{lastRefresh.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+        </button>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-3 w-3 bg-green-500 rounded-full" />
-                <span className="text-xs text-gray-400">Available Units</span>
-              </div>
-              <p className="text-sm font-bold">
-                {availableAmbulances.map(a => a.callSign).join(', ') || 'None'}
-              </p>
-            </div>
+        <div className="h-4 w-px bg-gray-600" />
 
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-3 w-3 bg-orange-500 rounded-full" />
-                <span className="text-xs text-gray-400">Dispatched Units</span>
-              </div>
-              <p className="text-sm font-bold">
-                {dispatchedAmbulances.map(a => a.callSign).join(', ') || 'None'}
-              </p>
-            </div>
+        {/* Available */}
+        <div className="flex items-center gap-1.5">
+          <div className="h-2.5 w-2.5 bg-green-500 rounded-full" />
+          <span className="text-gray-300">Available</span>
+          <span className="font-bold text-white">{availableAmbulances.length}</span>
+        </div>
 
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-3 w-3 bg-red-500 rounded-full" />
-                <span className="text-xs text-gray-400">Critical Incidents</span>
-              </div>
-              <p className="text-sm font-bold">{criticalIncidents.length} Active</p>
-            </div>
+        <div className="h-4 w-px bg-gray-600" />
 
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-3 w-3 bg-blue-500 rounded-full" />
-                <span className="text-xs text-gray-400">Hospitals</span>
-              </div>
-              <p className="text-sm font-bold">{hospitals.length} Facilities</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+        {/* Dispatched */}
+        <div className="flex items-center gap-1.5">
+          <div className="h-2.5 w-2.5 bg-orange-500 rounded-full" />
+          <span className="text-gray-300">Dispatched</span>
+          <span className="font-bold text-white">{dispatchedAmbulances.length}</span>
+        </div>
+
+        <div className="h-4 w-px bg-gray-600" />
+
+        {/* Critical */}
+        <div className="flex items-center gap-1.5">
+          <div className="h-2.5 w-2.5 bg-red-500 rounded-full" />
+          <span className="text-gray-300">Critical</span>
+          <span className="font-bold text-white">{criticalIncidents.length}</span>
+        </div>
+
+        <div className="h-4 w-px bg-gray-600" />
+
+        {/* Hospitals */}
+        <div className="flex items-center gap-1.5">
+          <div className="h-2.5 w-2.5 bg-blue-500 rounded-full" />
+          <span className="text-gray-300">Hospitals</span>
+          <span className="font-bold text-white">{hospitals.length}</span>
+        </div>
+      </div>
 
       {/* Map Container */}
       <div ref={mapContainerRef} className="h-full w-full" />

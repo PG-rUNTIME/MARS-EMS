@@ -283,7 +283,6 @@ export function PlatformAuditLogs() {
   };
 
   const handleExport = () => {
-    console.log('Exporting audit logs...');
     // In production, generate CSV/Excel export
   };
 
