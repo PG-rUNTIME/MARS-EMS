@@ -430,11 +430,30 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
         }}
       />
 
-      {/* Incident Details Dialog */}
+      {/* Incident Details Dialog
+          IncidentDetailsDialog expects location:string and caller:string,
+          but AppStateContext Incident has location:{address,...} and caller:{name,phone,...}.
+          Normalise here so React never tries to render an object as JSX.  */}
       <IncidentDetailsDialog
         open={selectedIncident !== null}
         onClose={() => setSelectedIncident(null)}
-        incident={selectedIncident}
+        incident={selectedIncident ? {
+          ...selectedIncident,
+          location: typeof selectedIncident.location === 'string'
+            ? selectedIncident.location
+            : (selectedIncident.location as any)?.address ?? '',
+          caller: typeof selectedIncident.caller === 'string'
+            ? selectedIncident.caller
+            : [
+                (selectedIncident.caller as any)?.name,
+                (selectedIncident.caller as any)?.phone,
+              ].filter(Boolean).join(' • '),
+          elapsed: getElapsed(selectedIncident.callTime),
+          ambulance: selectedIncident.assignedAmbulance ?? undefined,
+          crew: Array.isArray(selectedIncident.crew)
+            ? selectedIncident.crew.join(', ')
+            : selectedIncident.crew ?? undefined,
+        } as any : null}
         onDispatch={(incidentId, ambulanceId, crewIds) => {
           dispatchIncident(incidentId, ambulanceId, crewIds, currentUser?.name || 'Dispatcher');
           setSelectedIncident(null);

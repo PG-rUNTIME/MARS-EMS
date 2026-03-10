@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useAppState } from '@/app/contexts/AppStateContext';
+import { createIncident } from '@/app/services/incidents';
 import {
   Search,
   Filter,
@@ -149,14 +151,73 @@ const mockIncidents: Incident[] = [
   },
 ];
 
+// Map AppStateContext Incident → local Incident shape for display
+function toDisplayIncident(inc: any): Incident {
+  const locationAddress =
+    typeof inc.location === 'string'
+      ? inc.location
+      : inc.location?.address ?? '';
+  const locationLandmark =
+    typeof inc.location === 'object' ? inc.location?.landmark : undefined;
+
+  const callerName =
+    typeof inc.caller === 'string'
+      ? inc.caller
+      : inc.caller?.name ?? '';
+  const callerPhone =
+    typeof inc.caller === 'string' ? '' : inc.caller?.phone ?? '';
+  const callerRelationship =
+    typeof inc.caller === 'object' ? inc.caller?.relationship : undefined;
+
+  // Normalise priority: API may return 'medium'/'high' but this tab uses 'critical'/'urgent'/'routine'
+  let priority: Incident['priority'] = 'routine';
+  if (inc.priority === 'critical') priority = 'critical';
+  else if (inc.priority === 'urgent' || inc.priority === 'high') priority = 'urgent';
+
+  // Normalise status
+  const statusMap: Record<string, Incident['status']> = {
+    new: 'new',
+    incoming: 'new',
+    dispatched: 'dispatched',
+    en_route: 'en_route',
+    on_scene: 'on_scene',
+    transporting: 'transporting',
+    at_hospital: 'handed_over',
+    completed: 'closed',
+    cancelled: 'closed',
+  };
+  const status: Incident['status'] = statusMap[inc.status] ?? 'new';
+
+  return {
+    id: inc.id,
+    callReceived: inc.callTime ?? inc.callReceived ?? new Date().toISOString(),
+    type: inc.type ?? '',
+    priority,
+    status,
+    caller: { name: callerName, phone: callerPhone, relationship: callerRelationship },
+    location: { address: locationAddress, landmark: locationLandmark },
+    patient: inc.patient ?? inc.patientInfo,
+    assignedUnit: inc.assignedAmbulance ?? inc.assignedUnit ?? undefined,
+    assignedCrew: Array.isArray(inc.crew) ? inc.crew : inc.assignedCrew,
+    timeline: Array.isArray(inc.timeline) ? inc.timeline : [],
+    notes: inc.notes ?? inc.emergencyCallSummary ?? undefined,
+  };
+}
+
 export function Incidents() {
-  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const { incidents: contextIncidents, addIncident } = useAppState();
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterPriority, setFilterPriority] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [showNewIncident, setShowNewIncident] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+
+  // Map context incidents (API shape) to the local display shape
+  const incidents: Incident[] = useMemo(
+    () => contextIncidents.map(toDisplayIncident),
+    [contextIncidents]
+  );
 
   const filteredIncidents = incidents.filter(incident => {
     const matchesSearch = searchQuery === '' ||
@@ -606,8 +667,25 @@ export function Incidents() {
       <NewIncidentForm
         open={showNewIncident}
         onClose={() => setShowNewIncident(false)}
-        onSubmit={(newIncident) => {
-          setIncidents([newIncident, ...incidents]);
+        onSubmit={async (formData: any) => {
+          try {
+            const created = await createIncident({
+              type: formData.type,
+              priority: formData.priority,
+              location: { address: formData.location?.address ?? formData.address ?? '' },
+              patientInfo: formData.patient ?? {},
+              description: formData.emergencyCallSummary || '',
+              notes: formData.notes || '',
+              status: 'incoming',
+              callTime: new Date().toISOString(),
+              assignedAmbulance: null,
+              crew: [],
+              timeline: [],
+            } as any);
+            addIncident(created);
+          } catch {
+            // API unreachable — incident not persisted
+          }
           setShowNewIncident(false);
         }}
       />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Calendar,
   MapPin,
@@ -11,7 +11,7 @@ import {
   AlertTriangle,
   Trophy,
   Music,
-  X,
+  Loader2,
 } from 'lucide-react';
 import {
   Dialog,
@@ -26,7 +26,10 @@ import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/components/ui/select';
 import { Textarea } from '@/app/components/ui/textarea';
-import { Badge } from '@/app/components/ui/badge';
+import { getAmbulances } from '@/app/services/ambulances';
+import { getCrewMembers } from '@/app/services/crews';
+import type { Ambulance as AmbulanceType } from '@/app/utils/mockData';
+import type { CrewMember } from '@/app/services/crews';
 
 interface Event {
   id: string;
@@ -50,27 +53,6 @@ interface ScheduleEventFormProps {
   onSubmit: (event: Event) => void;
 }
 
-const availableUnits = [
-  'MARS-01', 'MARS-02', 'MARS-03', 'MARS-04',
-  'MARS-05', 'MARS-06', 'MARS-07', 'MARS-08',
-  'MARS-09', 'MARS-10',
-];
-
-const availableCrew = [
-  'Dr. Tendai C.',
-  'EMT Sarah K.',
-  'Paramedic John N.',
-  'EMT Lisa M.',
-  'Lead James S.',
-  'Paramedic Grace T.',
-  'EMT Michael D.',
-  'Dr. Peter M.',
-  'EMT Jane K.',
-  'Paramedic David C.',
-  'Dr. Maria S.',
-  'EMT Robert K.',
-];
-
 export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventFormProps) {
   const [formData, setFormData] = useState({
     name: '',
@@ -88,6 +70,26 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
 
   const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
+
+  // Live data from API
+  const [ambulances, setAmbulances] = useState<AmbulanceType[]>([]);
+  const [crewMembers, setCrewMembers] = useState<CrewMember[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Load ambulances and crew when dialog opens
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    Promise.all([getAmbulances(), getCrewMembers()])
+      .then(([ambs, crew]) => {
+        setAmbulances(ambs);
+        setCrewMembers(crew);
+      })
+      .catch(() => {
+        // Fall back to empty lists — user will still see the form
+      })
+      .finally(() => setLoading(false));
+  }, [open]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,34 +133,34 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
     onClose();
   };
 
-  const toggleUnit = (unit: string) => {
+  const toggleUnit = (callSign: string) => {
     setSelectedUnits(prev =>
-      prev.includes(unit)
-        ? prev.filter(u => u !== unit)
-        : [...prev, unit]
+      prev.includes(callSign) ? prev.filter(u => u !== callSign) : [...prev, callSign]
     );
   };
 
-  const toggleCrew = (crew: string) => {
+  const toggleCrew = (name: string) => {
     setSelectedCrew(prev =>
-      prev.includes(crew)
-        ? prev.filter(c => c !== crew)
-        : [...prev, crew]
+      prev.includes(name) ? prev.filter(c => c !== name) : [...prev, name]
     );
   };
 
   const getTypeIcon = (type: string) => {
     switch (type) {
-      case 'sports':
-        return <Trophy className="h-4 w-4" />;
-      case 'concert':
-        return <Music className="h-4 w-4" />;
-      case 'corporate':
-        return <Building className="h-4 w-4" />;
-      default:
-        return <Calendar className="h-4 w-4" />;
+      case 'sports':    return <Trophy className="h-4 w-4" />;
+      case 'concert':   return <Music className="h-4 w-4" />;
+      case 'corporate': return <Building className="h-4 w-4" />;
+      default:          return <Calendar className="h-4 w-4" />;
     }
   };
+
+  // Available ambulances = all (dispatcher can assign any, regardless of current status)
+  const availableUnits = ambulances.map(a => a.callSign).filter(Boolean);
+
+  // Available crew = all crew members
+  const availableCrew = crewMembers;
+
+  const canSubmit = selectedUnits.length > 0 && selectedCrew.length > 0;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -202,26 +204,22 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
                   <SelectContent>
                     <SelectItem value="sports">
                       <span className="flex items-center gap-2">
-                        <Trophy className="h-4 w-4" />
-                        Sports Event
+                        <Trophy className="h-4 w-4" /> Sports Event
                       </span>
                     </SelectItem>
                     <SelectItem value="concert">
                       <span className="flex items-center gap-2">
-                        <Music className="h-4 w-4" />
-                        Concert/Festival
+                        <Music className="h-4 w-4" /> Concert/Festival
                       </span>
                     </SelectItem>
                     <SelectItem value="corporate">
                       <span className="flex items-center gap-2">
-                        <Building className="h-4 w-4" />
-                        Corporate Event
+                        <Building className="h-4 w-4" /> Corporate Event
                       </span>
                     </SelectItem>
                     <SelectItem value="public">
                       <span className="flex items-center gap-2">
-                        <Users className="h-4 w-4" />
-                        Public Gathering
+                        <Users className="h-4 w-4" /> Public Gathering
                       </span>
                     </SelectItem>
                   </SelectContent>
@@ -314,7 +312,7 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
                   id="contactPerson"
                   value={formData.contactPerson}
                   onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                  placeholder="e.g., Event Organizer Name"
+                  placeholder="e.g., Event Organiser Name"
                   required
                 />
               </div>
@@ -333,60 +331,95 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
             </div>
           </div>
 
-          {/* Resource Assignment */}
+          {/* Ambulance Units */}
           <div className="space-y-4">
             <h3 className="font-semibold text-sm text-gray-700 flex items-center gap-2">
               <Ambulance className="h-4 w-4" />
               Assign Ambulance Units
+              {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />}
             </h3>
 
-            <div className="grid grid-cols-5 gap-2">
-              {availableUnits.map((unit) => (
-                <Button
-                  key={unit}
-                  type="button"
-                  variant={selectedUnits.includes(unit) ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => toggleUnit(unit)}
-                  className={selectedUnits.includes(unit) ? 'bg-blue-600 hover:bg-blue-700' : ''}
-                >
-                  <Ambulance className="h-3 w-3 mr-1" />
-                  {unit}
-                </Button>
-              ))}
-            </div>
-            {selectedUnits.length > 0 && (
-              <p className="text-sm text-gray-600">
-                {selectedUnits.length} unit{selectedUnits.length !== 1 ? 's' : ''} selected
-              </p>
+            {loading ? (
+              <div className="text-sm text-gray-500 py-4 text-center">Loading units from fleet...</div>
+            ) : availableUnits.length === 0 ? (
+              <div className="text-sm text-gray-400 italic">No ambulances found. Check API connectivity.</div>
+            ) : (
+              <>
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+                  {availableUnits.map((callSign) => {
+                    const amb = ambulances.find(a => a.callSign === callSign);
+                    const isAvailable = amb?.status === 'available';
+                    return (
+                      <Button
+                        key={callSign}
+                        type="button"
+                        variant={selectedUnits.includes(callSign) ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => toggleUnit(callSign)}
+                        className={
+                          selectedUnits.includes(callSign)
+                            ? 'bg-blue-600 hover:bg-blue-700'
+                            : isAvailable
+                              ? ''
+                              : 'opacity-60'
+                        }
+                        title={amb ? `${callSign} — ${amb.status}` : callSign}
+                      >
+                        <Ambulance className="h-3 w-3 mr-1" />
+                        {callSign}
+                      </Button>
+                    );
+                  })}
+                </div>
+                {selectedUnits.length > 0 && (
+                  <p className="text-sm text-gray-600">
+                    {selectedUnits.length} unit{selectedUnits.length !== 1 ? 's' : ''} selected
+                  </p>
+                )}
+              </>
             )}
           </div>
 
+          {/* Crew Members */}
           <div className="space-y-4">
             <h3 className="font-semibold text-sm text-gray-700 flex items-center gap-2">
               <Users className="h-4 w-4" />
               Assign Crew Members
+              {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />}
             </h3>
 
-            <div className="grid grid-cols-3 gap-2">
-              {availableCrew.map((crew) => (
-                <Button
-                  key={crew}
-                  type="button"
-                  variant={selectedCrew.includes(crew) ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => toggleCrew(crew)}
-                  className={selectedCrew.includes(crew) ? 'bg-green-600 hover:bg-green-700' : ''}
-                >
-                  <User className="h-3 w-3 mr-1" />
-                  {crew}
-                </Button>
-              ))}
-            </div>
-            {selectedCrew.length > 0 && (
-              <p className="text-sm text-gray-600">
-                {selectedCrew.length} crew member{selectedCrew.length !== 1 ? 's' : ''} selected
-              </p>
+            {loading ? (
+              <div className="text-sm text-gray-500 py-4 text-center">Loading crew roster...</div>
+            ) : availableCrew.length === 0 ? (
+              <div className="text-sm text-gray-400 italic">No crew members found. Check API connectivity.</div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {availableCrew.map((member) => (
+                    <Button
+                      key={member.id}
+                      type="button"
+                      variant={selectedCrew.includes(member.name) ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => toggleCrew(member.name)}
+                      className={
+                        selectedCrew.includes(member.name)
+                          ? 'bg-green-600 hover:bg-green-700 justify-start'
+                          : 'justify-start'
+                      }
+                      title={`${member.role} — ${member.base}`}
+                    >
+                      <User className="h-3 w-3 mr-1.5 shrink-0" />
+                      <span className="truncate">{member.name}</span>
+                    </Button>
+                  ))}
+                </div>
+                {selectedCrew.length > 0 && (
+                  <p className="text-sm text-gray-600">
+                    {selectedCrew.length} crew member{selectedCrew.length !== 1 ? 's' : ''} selected
+                  </p>
+                )}
+              </>
             )}
           </div>
 
@@ -396,7 +429,6 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
               <AlertTriangle className="h-4 w-4" />
               Additional Notes
             </h3>
-
             <Textarea
               id="notes"
               value={formData.notes}
@@ -413,7 +445,7 @@ export function ScheduleEventForm({ open, onClose, onSubmit }: ScheduleEventForm
             <Button
               type="submit"
               className="bg-red-600 hover:bg-red-700"
-              disabled={selectedUnits.length === 0 || selectedCrew.length === 0}
+              disabled={!canSubmit}
             >
               <Calendar className="h-4 w-4 mr-2" />
               Schedule Event Coverage

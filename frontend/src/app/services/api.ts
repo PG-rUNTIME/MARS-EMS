@@ -62,10 +62,10 @@ export async function apiDelete(path: string): Promise<void> {
 
 function getAuthHeaders(): Record<string, string> {
   const token = localStorage.getItem('auth_token');
-  if (token) {
-    return { Authorization: `Bearer ${token}` };
-  }
-  return {};
+  return {
+    'ngrok-skip-browser-warning': '1',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
 export { API_BASE_URL };

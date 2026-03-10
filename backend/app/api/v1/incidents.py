@@ -169,6 +169,15 @@ async def update_status(
         *(inc.timeline or []),
         {"time": _now_time(), "event": f"Status changed to {body.status}", "user": body.user},
     ]
+
+    # When incident reaches a terminal state, release the ambulance
+    if body.status in ("completed", "cancelled") and inc.assigned_ambulance_id:
+        amb_result = await db.execute(select(Ambulance).where(Ambulance.id == inc.assigned_ambulance_id))
+        amb = amb_result.scalar_one_or_none()
+        if amb:
+            amb.status = "available"
+            amb.crew = []
+
     await db.commit()
     await db.refresh(inc)
     return IncidentOut.from_orm(inc)
@@ -194,6 +203,15 @@ async def attach_pcr(
         {"time": _now_time(), "event": "Patient care report submitted", "user": current_user.name},
         {"time": _now_time(), "event": "Incident completed", "user": "System"},
     ]
+
+    # Release ambulance back to available
+    if inc.assigned_ambulance_id:
+        amb_result = await db.execute(select(Ambulance).where(Ambulance.id == inc.assigned_ambulance_id))
+        amb = amb_result.scalar_one_or_none()
+        if amb:
+            amb.status = "available"
+            amb.crew = []
+
     await db.commit()
     return SuccessResponse(success=True)
 

@@ -1,28 +1,42 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ScheduleEventForm } from '@/app/components/modules/dispatcher/ScheduleEventForm';
-import { events as mockEvents, type Event } from '@/app/utils/mockData';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/components/ui/card';
+import type { Event } from '@/app/utils/mockData';
+import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/app/components/ui/tabs';
-import { 
-  Calendar, 
-  Clock, 
-  MapPin, 
-  Users, 
-  Ambulance, 
-  Trophy, 
-  Music, 
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  Users,
+  Ambulance,
+  Trophy,
+  Music,
   Building,
   Plus,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 
+const EVENTS_STORAGE_KEY = 'mars_ems_events';
+
 export function Events() {
-  const [events, setEvents] = useState<Event[]>([]);
+  const [events, setEvents] = useState<Event[]>(() => {
+    try {
+      const stored = localStorage.getItem(EVENTS_STORAGE_KEY);
+      return stored ? (JSON.parse(stored) as Event[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [activeTab, setActiveTab] = useState('upcoming');
   const [showScheduleForm, setShowScheduleForm] = useState(false);
+
+  // Persist events to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
+  }, [events]);
 
   const upcomingEvents = events.filter(e => e.status === 'scheduled');
   const activeEvents = events.filter(e => e.status === 'active');
@@ -30,55 +44,38 @@ export function Events() {
 
   const getTypeIcon = (type: string) => {
     switch (type) {
-      case 'sports':
-        return <Trophy className="h-4 w-4" />;
-      case 'concert':
-        return <Music className="h-4 w-4" />;
-      case 'corporate':
-        return <Building className="h-4 w-4" />;
-      default:
-        return <Calendar className="h-4 w-4" />;
+      case 'sports':    return <Trophy className="h-4 w-4" />;
+      case 'concert':   return <Music className="h-4 w-4" />;
+      case 'corporate': return <Building className="h-4 w-4" />;
+      default:          return <Calendar className="h-4 w-4" />;
     }
   };
 
   const getTypeColor = (type: string) => {
     switch (type) {
-      case 'sports':
-        return 'bg-blue-100 text-blue-800';
-      case 'concert':
-        return 'bg-purple-100 text-purple-800';
-      case 'corporate':
-        return 'bg-green-100 text-green-800';
-      case 'public':
-        return 'bg-orange-100 text-orange-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      case 'sports':    return 'bg-blue-100 text-blue-800';
+      case 'concert':   return 'bg-purple-100 text-purple-800';
+      case 'corporate': return 'bg-green-100 text-green-800';
+      case 'public':    return 'bg-orange-100 text-orange-800';
+      default:          return 'bg-gray-100 text-gray-800';
     }
   };
 
   const getRiskColor = (risk: string) => {
     switch (risk) {
-      case 'high':
-        return 'bg-red-100 text-red-800 border-red-300';
-      case 'medium':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-300';
-      case 'low':
-        return 'bg-green-100 text-green-800 border-green-300';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      case 'high':   return 'bg-red-100 text-red-800 border-red-300';
+      case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+      case 'low':    return 'bg-green-100 text-green-800 border-green-300';
+      default:       return 'bg-gray-100 text-gray-800';
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'scheduled':
-        return 'bg-blue-100 text-blue-800';
-      case 'active':
-        return 'bg-green-100 text-green-800';
-      case 'completed':
-        return 'bg-gray-100 text-gray-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      case 'scheduled': return 'bg-blue-100 text-blue-800';
+      case 'active':    return 'bg-green-100 text-green-800';
+      case 'completed': return 'bg-gray-100 text-gray-800';
+      default:          return 'bg-gray-100 text-gray-800';
     }
   };
 
@@ -129,7 +126,7 @@ export function Events() {
           <div>
             <p className="text-xs text-gray-500 font-medium mb-2">ASSIGNED UNITS</p>
             <div className="flex flex-wrap gap-2">
-              {event.assignedUnits.map((unit, idx) => (
+              {event.assignedUnits.map((unit: string, idx: number) => (
                 <Badge key={idx} variant="outline" className="bg-blue-50 text-blue-800">
                   <Ambulance className="h-3 w-3 mr-1" />
                   {unit}
@@ -141,7 +138,7 @@ export function Events() {
           <div>
             <p className="text-xs text-gray-500 font-medium mb-2">ASSIGNED CREW ({event.assignedCrew.length})</p>
             <div className="flex flex-wrap gap-1">
-              {event.assignedCrew.map((crew, idx) => (
+              {event.assignedCrew.map((crew: string, idx: number) => (
                 <Badge key={idx} variant="outline" className="text-xs">
                   {crew}
                 </Badge>
@@ -316,8 +313,8 @@ export function Events() {
       <ScheduleEventForm
         open={showScheduleForm}
         onClose={() => setShowScheduleForm(false)}
-        onSubmit={(newEvent) => {
-          setEvents([...events, newEvent]);
+        onSubmit={(newEvent: Event) => {
+          setEvents(prev => [newEvent, ...prev]);
           setShowScheduleForm(false);
         }}
       />
