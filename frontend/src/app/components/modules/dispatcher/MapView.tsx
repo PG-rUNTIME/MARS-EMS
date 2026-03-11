@@ -18,6 +18,14 @@ import { getAmbulances, getAmbulanceLocations } from '@/app/services/ambulances'
 import { getHospitals, type Hospital as ApiHospital } from '@/app/services/hospitals';
 import { useAppState } from '@/app/contexts/AppStateContext';
 
+// Inject pulse animation CSS once into document.head (avoids it rendering as visible text in Leaflet divIcon)
+if (typeof document !== 'undefined' && !document.getElementById('mars-map-styles')) {
+  const style = document.createElement('style');
+  style.id = 'mars-map-styles';
+  style.textContent = '@keyframes marsPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.1); } } .mars-pulse { animation: marsPulse 2s infinite; }';
+  document.head.appendChild(style);
+}
+
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -269,7 +277,7 @@ const createIncidentIcon = (priority: string) => {
 
   return L.divIcon({
     html: `
-      <div style="
+      <div class="mars-pulse" style="
         background: ${color};
         width: 28px;
         height: 28px;
@@ -279,7 +287,6 @@ const createIncidentIcon = (priority: string) => {
         justify-content: center;
         box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         border: 3px solid white;
-        animation: pulse 2s infinite;
       ">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
@@ -287,12 +294,6 @@ const createIncidentIcon = (priority: string) => {
           <path d="M12 17h.01"/>
         </svg>
       </div>
-      <style>
-        @keyframes pulse {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.7; transform: scale(1.1); }
-        }
-      </style>
     `,
     className: 'custom-incident-marker',
     iconSize: [28, 28],
@@ -707,7 +708,7 @@ export function MapView({
         {/* Dispatched */}
         <div className="flex items-center gap-1.5">
           <div className="h-2.5 w-2.5 bg-orange-500 rounded-full" />
-          <span className="text-gray-300">Dispatched</span>
+          <span className="text-gray-300">Deployed</span>
           <span className="font-bold text-white">{dispatchedAmbulances.length}</span>
         </div>
 

@@ -144,7 +144,7 @@ function AppRoutes() {
 
         {/* Driver */}
         <Route path="assigned-incidents" element={<ProtectedRoute module="assigned-incidents"><Suspense fallback={<LoadingFallback />}><DriverAssignedIncidents /></Suspense></ProtectedRoute>} />
-        <Route path="driver-events" element={<ProtectedRoute module="events"><Suspense fallback={<LoadingFallback />}><DriverEventsList /></Suspense></ProtectedRoute>} />
+        <Route path="driver-events" element={<ProtectedRoute module="driver-events"><Suspense fallback={<LoadingFallback />}><DriverEventsList /></Suspense></ProtectedRoute>} />
 
         {/* Platform Admin */}
         <Route path="platform-dashboard" element={<ProtectedRoute module="platform-dashboard"><Suspense fallback={<LoadingFallback />}><PlatformDashboard /></Suspense></ProtectedRoute>} />

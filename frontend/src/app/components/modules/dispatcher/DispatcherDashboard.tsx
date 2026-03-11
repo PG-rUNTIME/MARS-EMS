@@ -111,8 +111,10 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
   const getElapsed = (callTime: string) => {
     try {
       const diff = Date.now() - new Date(callTime).getTime();
-      const m = Math.floor(diff / 60000);
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
       const s = Math.floor((diff % 60000) / 1000);
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     } catch {
       return '—';
@@ -207,9 +209,12 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                         {incident.status.replace(/_/g, ' ').toUpperCase()}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-2 text-white">
-                      <Clock className="h-4 w-4" />
-                      <span className="font-mono text-sm font-bold">{getElapsed(incident.callTime)}</span>
+                    <div className="flex flex-col items-end text-white">
+                      <div className="flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        <span className="font-mono text-sm font-bold">{getElapsed(incident.callTime)}</span>
+                      </div>
+                      <span className="text-xs text-gray-500">elapsed</span>
                     </div>
                   </div>
 
@@ -284,7 +289,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
           </div>
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-3 gap-3 p-4 bg-gray-800/50">
+          <div className="grid grid-cols-4 gap-3 p-4 bg-gray-800/50">
             <Card className="bg-green-900/30 border-green-700">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
@@ -306,6 +311,19 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                     </p>
                   </div>
                   <Activity className="h-8 w-8 text-yellow-400" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="bg-purple-900/30 border-purple-700">
+              <CardContent className="p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-purple-400 font-medium">ON SCENE</p>
+                    <p className="text-2xl font-bold text-white mt-1">
+                      {ambulances.filter(a => a.status === 'on_scene').length}
+                    </p>
+                  </div>
+                  <MapPin className="h-8 w-8 text-purple-400" />
                 </div>
               </CardContent>
             </Card>

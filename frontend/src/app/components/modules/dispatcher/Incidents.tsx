@@ -331,7 +331,7 @@ export function Incidents() {
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-red-600" />
               <span className="text-2xl font-bold text-red-600">
-                {incidents.filter(i => i.priority === 'critical').length}
+                {incidents.filter(i => i.priority === 'critical' && i.status !== 'closed').length}
               </span>
             </div>
           </CardContent>
@@ -345,7 +345,7 @@ export function Incidents() {
             <div className="flex items-center gap-2">
               <Ambulance className="h-5 w-5 text-orange-600" />
               <span className="text-2xl font-bold text-orange-600">
-                {incidents.filter(i => !['closed', 'handed_over'].includes(i.status)).length}
+                {incidents.filter(i => i.status !== 'closed').length}
               </span>
             </div>
           </CardContent>
@@ -391,6 +391,7 @@ export function Incidents() {
                 <SelectItem value="en_route">En Route</SelectItem>
                 <SelectItem value="on_scene">On Scene</SelectItem>
                 <SelectItem value="transporting">Transporting</SelectItem>
+                <SelectItem value="handed_over">Handed Over</SelectItem>
                 <SelectItem value="closed">Closed</SelectItem>
               </SelectContent>
             </Select>

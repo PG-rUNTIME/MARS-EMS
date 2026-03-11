@@ -1,4 +1,5 @@
 import { Calendar, MapPin, Users, Clock, AlertCircle, ChevronRight, Filter } from 'lucide-react';
+import { useRole } from '@/app/contexts/RoleContext';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
@@ -18,6 +19,7 @@ const statusConfig: Record<EventStatus, { label: string; color: string; bgColor:
 };
 
 export function EventsList() {
+  const { currentUser } = useRole();
   const [selectedEvent, setSelectedEvent] = useState<DriverEvent | null>(null);
   const [statusFilter, setStatusFilter] = useState<EventStatus | 'all'>('all');
 
@@ -79,9 +81,11 @@ export function EventsList() {
             <h1 className="text-xl font-bold text-gray-900">Event Coverage</h1>
             <p className="text-sm text-gray-600">Your assigned events</p>
           </div>
-          <Badge variant="outline" className="px-3 py-1">
-            MARS-15
-          </Badge>
+          {currentUser?.name && (
+            <Badge variant="outline" className="px-3 py-1">
+              {currentUser.name}
+            </Badge>
+          )}
         </div>
 
         {/* Filter */}

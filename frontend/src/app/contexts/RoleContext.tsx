@@ -69,7 +69,7 @@ export const PERMISSIONS: Record<UserRole, string[]> = {
     'assigned-incidents',
     'patient-care-report',
     'inventory-usage',
-    'events',
+    'driver-events',
     'event-incidents',
   ],
 };

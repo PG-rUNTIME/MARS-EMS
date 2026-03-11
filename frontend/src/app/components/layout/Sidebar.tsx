@@ -70,7 +70,7 @@ const navigationItems: NavItem[] = [
   { path: '/transfer-requests', label: 'Transfer Requests', icon: <Radio className="h-5 w-5" />, requiredModule: 'transfer-requests' },
   // Driver
   { path: '/assigned-incidents', label: 'Assigned Incidents', icon: <ClipboardList className="h-5 w-5" />, requiredModule: 'assigned-incidents' },
-  { path: '/driver-events', label: 'Events', icon: <Calendar className="h-5 w-5" />, requiredModule: 'events' },
+  { path: '/driver-events', label: 'My Events', icon: <Calendar className="h-5 w-5" />, requiredModule: 'driver-events' },
   // Platform Admin
   { path: '/platform-dashboard', label: 'Platform Dashboard', icon: <Globe className="h-5 w-5" />, requiredModule: 'platform-dashboard' },
   { path: '/platform-organizations', label: 'Organizations', icon: <Building className="h-5 w-5" />, requiredModule: 'platform-organizations' },
