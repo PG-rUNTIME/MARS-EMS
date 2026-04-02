@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -72,6 +72,34 @@ class Incident(Base):
     # Caller info (captured at dispatch, not exposed in incident list)
     caller_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     caller_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    caller_anonymous: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    caller_phone_unavailable_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    # Payment
+    payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)  # medical_aid | cash | subscription
+    medical_aid_provider_id: Mapped[str | None] = mapped_column(
+        String(20), ForeignKey("medical_aid_providers.id", ondelete="SET NULL"), nullable=True
+    )
+    medical_aid_membership: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    # Escalation flags (set at call intake)
+    police_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fire_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    # Incident category
+    incident_category: Mapped[str] = mapped_column(String(20), nullable=False, default="emergency")
+
+    # Transfer-specific fields
+    transfer_from_hospital_id: Mapped[str | None] = mapped_column(
+        String(20), ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True
+    )
+    transfer_to_hospital_id: Mapped[str | None] = mapped_column(
+        String(20), ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True
+    )
+    transfer_type: Mapped[str | None] = mapped_column(String(30), nullable=True)  # straight | diagnostic | other
+    booking_datetime: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    booking_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    booking_confirmed_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     tenant_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(

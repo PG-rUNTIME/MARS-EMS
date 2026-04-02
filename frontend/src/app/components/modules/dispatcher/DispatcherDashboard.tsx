@@ -20,6 +20,8 @@ import { Card, CardContent } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { NewIncidentForm } from '@/app/components/modules/dispatcher/NewIncidentForm';
+import { NewTransferForm } from '@/app/components/modules/dispatcher/NewTransferForm';
+import { ArrowRightLeft } from 'lucide-react';
 import { IncidentDetailsDialog } from '@/app/components/modules/dispatcher/IncidentDetailsDialog';
 import type { Module } from '@/app/components/layout/Sidebar';
 import { DispatchAssignmentDialog } from '@/app/components/modules/dispatcher/DispatchAssignmentDialog';
@@ -40,6 +42,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
   const [ambulances, setAmbulances] = useState<AmbulanceType[]>([]);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showNewIncident, setShowNewIncident] = useState(false);
+  const [showNewTransfer, setShowNewTransfer] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [dispatchingIncidentId, setDispatchingIncidentId] = useState<string | null>(null);
 
@@ -171,6 +174,10 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                   <Phone className="h-4 w-4 mr-2" />
                   NEW CALL
                 </Button>
+                <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setShowNewTransfer(true)}>
+                  <ArrowRightLeft className="h-4 w-4 mr-2" />
+                  TRANSFER
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -201,13 +208,24 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
               >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Badge className={`${getPriorityColor(incident.priority)} text-xs font-bold px-2 py-1`}>
                         {incident.priority.toUpperCase()}
                       </Badge>
                       <Badge className={`${getStatusColor(incident.status)} text-xs font-semibold border`}>
                         {incident.status.replace(/_/g, ' ').toUpperCase()}
                       </Badge>
+                      {(incident as any).incidentCategory === 'transfer' && (
+                        <Badge className="bg-blue-700 text-blue-100 text-xs border border-blue-500">
+                          TRANSFER
+                        </Badge>
+                      )}
+                      {(incident as any).policeRequired && (
+                        <Badge className="bg-slate-700 text-slate-200 text-xs border border-slate-500">POLICE</Badge>
+                      )}
+                      {(incident as any).fireRequired && (
+                        <Badge className="bg-orange-800 text-orange-200 text-xs border border-orange-600">FIRE</Badge>
+                      )}
                     </div>
                     <div className="flex flex-col items-end text-white">
                       <div className="flex items-center gap-1">
@@ -428,22 +446,60 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
             const created = await createIncident({
               type: formData.type,
               priority: formData.priority,
-              location: { address: formData.location.address },
-              patientInfo: formData.patient ?? {},
-              description: formData.emergencyCallSummary || '',
+              location: { address: formData.location?.address || formData.address || '' },
+              patientInfo: formData.patientInfo ?? formData.patient ?? {},
+              description: formData.emergencyCallSummary || formData.description || '',
               notes: formData.notes || '',
-              status: 'incoming',
-              callTime: new Date().toISOString(),
-              assignedAmbulance: null,
-              crew: [],
-              timeline: [],
+              caller: formData.caller,
+              callerAnonymous: formData.callerAnonymous,
+              callerPhoneUnavailableReason: formData.callerPhoneUnavailableReason,
+              paymentMethod: formData.paymentMethod,
+              medicalAidProviderId: formData.medicalAidProviderId,
+              medicalAidMembership: formData.medicalAidMembership,
+              policeRequired: formData.policeRequired,
+              fireRequired: formData.fireRequired,
             } as any);
             addIncident(created);
             setShowNewIncident(false);
             setDispatchingIncidentId(created.id);
           } catch {
-            // If API fails, still close the form
             setShowNewIncident(false);
+          }
+        }}
+      />
+
+      {/* New Transfer Form */}
+      <NewTransferForm
+        open={showNewTransfer}
+        onClose={() => setShowNewTransfer(false)}
+        onSubmit={async (transferData: Record<string, any>) => {
+          try {
+            const created = await createIncident({
+              type: transferData.type || 'Patient Transfer',
+              priority: transferData.priority,
+              location: { address: transferData.location?.address || '' },
+              patientInfo: transferData.patientInfo ?? {},
+              description: transferData.description || '',
+              notes: transferData.notes || '',
+              caller: transferData.caller,
+              callerAnonymous: transferData.callerAnonymous,
+              callerPhoneUnavailableReason: transferData.callerPhoneUnavailableReason,
+              paymentMethod: transferData.paymentMethod,
+              medicalAidProviderId: transferData.medicalAidProviderId,
+              medicalAidMembership: transferData.medicalAidMembership,
+              // Transfer-specific (passed as extra fields; backend /transfer route handles these)
+              incidentCategory: 'transfer',
+              transferFromHospitalId: transferData.transferFromHospitalId,
+              transferToHospitalId: transferData.transferToHospitalId,
+              transferType: transferData.transferType,
+              bookingDatetime: transferData.bookingDatetime,
+              bookingConfirmed: transferData.bookingConfirmed,
+              bookingConfirmedBy: transferData.bookingConfirmedBy,
+            } as any);
+            addIncident(created);
+            setShowNewTransfer(false);
+          } catch {
+            setShowNewTransfer(false);
           }
         }}
       />

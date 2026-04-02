@@ -39,13 +39,35 @@ class IncidentOut(BaseModel):
     timeline: List[TimelineEntry] = []
     patientCareReport: Optional[Dict[str, Any]] = None
     handover: Optional[Dict[str, Any]] = None
+    # Payment
+    paymentMethod: Optional[str] = None
+    medicalAidProvider: Optional[str] = None   # resolved name, not ID
+    medicalAidMembership: Optional[str] = None
+    # Caller flags
+    callerAnonymous: bool = False
+    # Escalation flags
+    policeRequired: bool = False
+    fireRequired: bool = False
+    # Category (emergency | transfer)
+    incidentCategory: str = "emergency"
+    # Transfer fields (resolved names, not IDs)
+    transferFromHospital: Optional[str] = None
+    transferToHospital: Optional[str] = None
+    transferType: Optional[str] = None
+    bookingDatetime: Optional[str] = None
+    bookingConfirmed: bool = False
+    bookingConfirmedBy: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
     @classmethod
-    def from_orm(cls, inc, ambulance_callsign: Optional[str] = None, crew_names: Optional[List[str]] = None) -> "IncidentOut":
-        # Prefer the resolved callsign when provided (set by dispatch endpoint).
-        # Fall back to the raw DB id only when no callsign is known.
+    def from_orm(
+        cls,
+        inc,
+        ambulance_callsign: Optional[str] = None,
+        crew_names: Optional[List[str]] = None,
+        medical_aid_name: Optional[str] = None,
+    ) -> "IncidentOut":
         display_ambulance = ambulance_callsign or inc.assigned_ambulance_id
         return cls(
             id=inc.id,
@@ -71,6 +93,21 @@ class IncidentOut(BaseModel):
             timeline=[TimelineEntry(**t) for t in (inc.timeline or [])],
             patientCareReport=inc.patient_care_report,
             handover=inc.handover,
+            paymentMethod=getattr(inc, "payment_method", None),
+            medicalAidProvider=medical_aid_name,
+            medicalAidMembership=getattr(inc, "medical_aid_membership", None),
+            callerAnonymous=getattr(inc, "caller_anonymous", False) or False,
+            policeRequired=getattr(inc, "police_required", False) or False,
+            fireRequired=getattr(inc, "fire_required", False) or False,
+            incidentCategory=getattr(inc, "incident_category", None) or "emergency",
+            transferType=getattr(inc, "transfer_type", None),
+            bookingDatetime=(
+                inc.booking_datetime.isoformat()
+                if getattr(inc, "booking_datetime", None)
+                else None
+            ),
+            bookingConfirmed=getattr(inc, "booking_confirmed", False) or False,
+            bookingConfirmedBy=getattr(inc, "booking_confirmed_by", None),
         )
 
 
@@ -82,6 +119,13 @@ class CreateIncidentRequest(BaseModel):
     description: str
     notes: str = ""
     caller: Optional[Dict[str, str]] = None  # {name, phone}
+    callerAnonymous: bool = False
+    callerPhoneUnavailableReason: Optional[str] = None
+    paymentMethod: Optional[str] = None       # medical_aid | cash | subscription
+    medicalAidProviderId: Optional[str] = None
+    medicalAidMembership: Optional[str] = None
+    policeRequired: bool = False
+    fireRequired: bool = False
 
 
 class UpdateStatusRequest(BaseModel):
@@ -97,6 +141,61 @@ class HandoverRequest(BaseModel):
     patientConditionOnHandover: str = "stable"
     handoverNotes: Optional[str] = None
     driverName: Optional[str] = None
+
+
+class CreateTransferRequest(CreateIncidentRequest):
+    """Transfer-specific incident creation — extends base with transfer fields."""
+    transferFromHospitalId: Optional[str] = None
+    transferToHospitalId: Optional[str] = None
+    transferType: Optional[str] = None       # straight | diagnostic | other
+    bookingDatetime: Optional[str] = None    # ISO datetime string
+    bookingConfirmed: bool = False
+    bookingConfirmedBy: Optional[str] = None
+
+
+class PatientRecordIn(BaseModel):
+    patientNumber: int = 1
+    name: Optional[str] = None
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    consciousness: Optional[str] = None
+    conditionSummary: Optional[str] = None
+    vitalsNotes: Optional[str] = None
+    paymentMethod: Optional[str] = None
+    medicalAidProviderId: Optional[str] = None
+    medicalAidMembership: Optional[str] = None
+
+
+class PatientRecordOut(BaseModel):
+    id: str
+    incidentId: str
+    patientNumber: int
+    name: Optional[str] = None
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    consciousness: Optional[str] = None
+    conditionSummary: Optional[str] = None
+    vitalsNotes: Optional[str] = None
+    paymentMethod: Optional[str] = None
+    medicalAidMembership: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
+    @classmethod
+    def from_orm(cls, p) -> "PatientRecordOut":
+        return cls(
+            id=str(p.id),
+            incidentId=p.incident_id,
+            patientNumber=p.patient_number,
+            name=p.name,
+            age=p.age,
+            gender=p.gender,
+            consciousness=p.consciousness,
+            conditionSummary=p.condition_summary,
+            vitalsNotes=p.vitals_notes,
+            paymentMethod=p.payment_method,
+            medicalAidMembership=p.medical_aid_membership,
+        )
 
 
 class AttachPCRRequest(BaseModel):

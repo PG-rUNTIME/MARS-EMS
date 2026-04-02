@@ -50,6 +50,24 @@ export interface Incident {
   description: string; // Emergency call summary from initial 911/emergency call
   notes: string;
   timeline: Array<{ time: string; event: string; user: string }>;
+  // Payment
+  paymentMethod?: 'medical_aid' | 'cash' | 'subscription';
+  medicalAidProvider?: string;
+  medicalAidMembership?: string;
+  // Caller flags
+  callerAnonymous?: boolean;
+  // Escalation flags
+  policeRequired?: boolean;
+  fireRequired?: boolean;
+  // Category
+  incidentCategory?: 'emergency' | 'transfer';
+  // Transfer fields
+  transferFromHospital?: string;
+  transferToHospital?: string;
+  transferType?: string;
+  bookingDatetime?: string;
+  bookingConfirmed?: boolean;
+  bookingConfirmedBy?: string;
   patientCareReport?: {
     chiefComplaint: string;
     presentingCondition: string;

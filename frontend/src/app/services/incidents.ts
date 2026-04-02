@@ -50,15 +50,37 @@ export async function getCompletedIncidents(): Promise<Incident[]> {
   return apiGet<Incident[]>('/incidents?status=completed');
 }
 
-export async function createIncident(data: Omit<Incident, 'id' | 'timeline'>): Promise<Incident> {
-  const incident = await apiPost<Incident>('/incidents', {
+export async function createIncident(data: Omit<Incident, 'id' | 'timeline'> & Record<string, any>): Promise<Incident> {
+  const isTransfer = data.incidentCategory === 'transfer';
+  const endpoint = isTransfer ? '/incidents/transfer' : '/incidents';
+
+  const payload: Record<string, any> = {
     type: data.type,
     priority: data.priority,
     location: data.location,
     patientInfo: data.patientInfo,
     description: data.description,
     notes: data.notes || '',
-  });
+    caller: data.caller,
+    callerAnonymous: data.callerAnonymous ?? false,
+    callerPhoneUnavailableReason: data.callerPhoneUnavailableReason,
+    paymentMethod: data.paymentMethod,
+    medicalAidProviderId: data.medicalAidProviderId,
+    medicalAidMembership: data.medicalAidMembership,
+    policeRequired: data.policeRequired ?? false,
+    fireRequired: data.fireRequired ?? false,
+  };
+
+  if (isTransfer) {
+    payload.transferFromHospitalId = data.transferFromHospitalId;
+    payload.transferToHospitalId = data.transferToHospitalId;
+    payload.transferType = data.transferType;
+    payload.bookingDatetime = data.bookingDatetime;
+    payload.bookingConfirmed = data.bookingConfirmed ?? false;
+    payload.bookingConfirmedBy = data.bookingConfirmedBy;
+  }
+
+  const incident = await apiPost<Incident>(endpoint, payload);
   notifyListeners();
   return incident;
 }

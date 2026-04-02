@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs ls:*)",
+      "Bash(sort -k9)",
+      "Bash(node --input-type=module --eval ':*)",
+      "Bash(xargs -I{} python3 -c \"import json,sys; d=json.load\\(open\\('{}'\\)\\);print\\('{}:', d['version']\\)\")",
+      "Read(//Users/fadzai/.nvm/**)",
+      "Bash(/Applications/Docker.app/Contents/Resources/bin/docker compose:*)",
+      "Bash(/Applications/Docker.app/Contents/Resources/bin/docker cp:*)",
+      "Bash(/Applications/Docker.app/Contents/Resources/bin/docker restart:*)",
+      "Bash(/Applications/Docker.app/Contents/Resources/bin/docker logs:*)",
+      "Bash(npx vite:*)",
+      "Bash(curl -s http://localhost:5173)"
+    ]
+  }
+}

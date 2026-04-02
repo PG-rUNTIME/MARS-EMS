@@ -1,3 +1,4 @@
+import uuid as _uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -13,15 +14,21 @@ from app.models.ambulance import Ambulance
 from app.models.assignment import Assignment
 from app.models.crew import Crew
 from app.models.incident import Incident
+from app.models.incident_patient import IncidentPatient
 from app.models.escalation import Escalation
+from app.models.hospital import Hospital
+from app.models.medical_aid_provider import MedicalAidProvider
 from app.integrations.sms_gateway import sms_gateway
 from app.services.escalation_service import escalate_incident
 from app.schemas.common import SuccessResponse
 from app.schemas.incident import (
     AttachPCRRequest,
     CreateIncidentRequest,
+    CreateTransferRequest,
     HandoverRequest,
     IncidentOut,
+    PatientRecordIn,
+    PatientRecordOut,
     UpdateStatusRequest,
 )
 
@@ -56,9 +63,17 @@ def _normalize_priority(p: str) -> str:
     return _PRIORITY_MAP.get(p.lower(), "medium")
 
 
+async def _resolve_medical_aid_name(db: AsyncSession, provider_id: Optional[str]) -> Optional[str]:
+    if not provider_id:
+        return None
+    provider = await db.get(MedicalAidProvider, provider_id)
+    return provider.name if provider else None
+
+
 @router.get("", response_model=List[IncidentOut])
 async def get_incidents(
     status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
     current_user=RequireAny,
     db: AsyncSession = Depends(get_db),
 ):
@@ -69,8 +84,18 @@ async def get_incidents(
     )
     if status:
         query = query.where(Incident.status == status)
+    if category:
+        query = query.where(Incident.incident_category == category)
     result = await db.execute(query)
     incidents_list = result.scalars().all()
+
+    # Batch-resolve medical aid provider names
+    map_ids = {i.medical_aid_provider_id for i in incidents_list if i.medical_aid_provider_id}
+    medical_aid_map: dict[str, str] = {}
+    if map_ids:
+        map_res = await db.execute(select(MedicalAidProvider).where(MedicalAidProvider.id.in_(map_ids)))
+        for p in map_res.scalars().all():
+            medical_aid_map[p.id] = p.name
 
     # Build callsign lookup for dispatched incidents (one extra query, batch)
     amb_ids = {i.assigned_ambulance_id for i in incidents_list if i.assigned_ambulance_id}
@@ -95,6 +120,7 @@ async def get_incidents(
             i,
             ambulance_callsign=callsign_map.get(i.assigned_ambulance_id) if i.assigned_ambulance_id else None,
             crew_names=crew_name_map.get(i.id),
+            medical_aid_name=medical_aid_map.get(i.medical_aid_provider_id) if i.medical_aid_provider_id else None,
         )
         for i in incidents_list
     ]
@@ -110,7 +136,8 @@ async def get_incident(
     inc = result.scalar_one_or_none()
     if not inc:
         raise NotFoundError("Incident")
-    return IncidentOut.from_orm(inc)
+    medical_aid_name = await _resolve_medical_aid_name(db, inc.medical_aid_provider_id)
+    return IncidentOut.from_orm(inc, medical_aid_name=medical_aid_name)
 
 
 @router.post("", response_model=IncidentOut, status_code=201)
@@ -143,13 +170,21 @@ async def create_incident(
         timeline=timeline,
         caller_name=body.caller.get("name") if body.caller else None,
         caller_phone=body.caller.get("phone") if body.caller else None,
+        caller_anonymous=body.callerAnonymous,
+        caller_phone_unavailable_reason=body.callerPhoneUnavailableReason,
+        payment_method=body.paymentMethod,
+        medical_aid_provider_id=body.medicalAidProviderId,
+        medical_aid_membership=body.medicalAidMembership,
+        police_required=body.policeRequired,
+        fire_required=body.fireRequired,
         tenant_id=current_user.tenant_id,
         created_by=current_user.id,
     )
     db.add(incident)
     await db.commit()
     await db.refresh(incident)
-    return IncidentOut.from_orm(incident)
+    medical_aid_name = await _resolve_medical_aid_name(db, body.medicalAidProviderId)
+    return IncidentOut.from_orm(incident, medical_aid_name=medical_aid_name)
 
 
 @router.post("/{incident_id}/status", response_model=IncidentOut)
@@ -447,3 +482,177 @@ async def get_escalations(
         )
         for e in result.scalars().all()
     ]
+
+
+# ---------------------------------------------------------------------------
+# Patient sub-records (multi-casualty support)
+# ---------------------------------------------------------------------------
+
+@router.get("/{incident_id}/patients", response_model=List[PatientRecordOut])
+async def list_patients(
+    incident_id: str,
+    current_user=RequireAny,
+    db: AsyncSession = Depends(get_db),
+):
+    """List all patient records for an incident."""
+    result = await db.execute(
+        select(IncidentPatient)
+        .where(IncidentPatient.incident_id == incident_id)
+        .order_by(IncidentPatient.patient_number)
+    )
+    return [PatientRecordOut.from_orm(p) for p in result.scalars().all()]
+
+
+@router.post("/{incident_id}/patients", response_model=PatientRecordOut, status_code=201)
+async def add_patient(
+    incident_id: str,
+    body: PatientRecordIn,
+    current_user=RequireDispatcher,
+    db: AsyncSession = Depends(get_db),
+):
+    """Add a patient sub-record to a multi-casualty incident."""
+    inc_result = await db.execute(select(Incident).where(Incident.id == incident_id))
+    if not inc_result.scalar_one_or_none():
+        raise NotFoundError("Incident")
+
+    patient = IncidentPatient(
+        incident_id=incident_id,
+        patient_number=body.patientNumber,
+        name=body.name,
+        age=body.age,
+        gender=body.gender,
+        consciousness=body.consciousness,
+        condition_summary=body.conditionSummary,
+        vitals_notes=body.vitalsNotes,
+        payment_method=body.paymentMethod,
+        medical_aid_provider_id=body.medicalAidProviderId,
+        medical_aid_membership=body.medicalAidMembership,
+    )
+    db.add(patient)
+    await db.commit()
+    await db.refresh(patient)
+    return PatientRecordOut.from_orm(patient)
+
+
+@router.put("/{incident_id}/patients/{patient_id}", response_model=PatientRecordOut)
+async def update_patient(
+    incident_id: str,
+    patient_id: str,
+    body: PatientRecordIn,
+    current_user=RequireAny,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update a patient sub-record (driver updates vitals on-scene)."""
+    result = await db.execute(
+        select(IncidentPatient).where(
+            IncidentPatient.id == _uuid.UUID(patient_id),
+            IncidentPatient.incident_id == incident_id,
+        )
+    )
+    patient = result.scalar_one_or_none()
+    if not patient:
+        raise NotFoundError("Patient record")
+
+    if body.name is not None:
+        patient.name = body.name
+    if body.age is not None:
+        patient.age = body.age
+    if body.gender is not None:
+        patient.gender = body.gender
+    if body.consciousness is not None:
+        patient.consciousness = body.consciousness
+    if body.conditionSummary is not None:
+        patient.condition_summary = body.conditionSummary
+    if body.vitalsNotes is not None:
+        patient.vitals_notes = body.vitalsNotes
+    if body.paymentMethod is not None:
+        patient.payment_method = body.paymentMethod
+    if body.medicalAidProviderId is not None:
+        patient.medical_aid_provider_id = body.medicalAidProviderId
+    if body.medicalAidMembership is not None:
+        patient.medical_aid_membership = body.medicalAidMembership
+
+    await db.commit()
+    await db.refresh(patient)
+    return PatientRecordOut.from_orm(patient)
+
+
+# ---------------------------------------------------------------------------
+# Transfer workflow
+# ---------------------------------------------------------------------------
+
+@router.post("/transfer", response_model=IncidentOut, status_code=201)
+async def create_transfer(
+    body: CreateTransferRequest,
+    current_user=RequireDispatcher,
+    db: AsyncSession = Depends(get_db),
+):
+    """Create a patient-transfer ticket (separate from emergency incidents)."""
+    seq_result = await db.execute(text("SELECT nextval('incident_id_seq')"))
+    seq = seq_result.scalar_one()
+    incident_id = _make_id(seq)
+
+    timeline = [{"time": _now_time(), "event": "Transfer request logged", "user": current_user.name}]
+
+    # Parse optional ISO booking datetime
+    booking_dt = None
+    if body.bookingDatetime:
+        try:
+            booking_dt = datetime.fromisoformat(body.bookingDatetime)
+        except ValueError:
+            booking_dt = None
+
+    incident = Incident(
+        id=incident_id,
+        status="incoming",
+        priority=_normalize_priority(body.priority),
+        type=body.type or "Patient Transfer",
+        incident_category="transfer",
+        location_lat=body.location.lat,
+        location_lng=body.location.lng,
+        location_address=body.location.address,
+        patient_name=body.patientInfo.name,
+        patient_age=body.patientInfo.age,
+        patient_gender=body.patientInfo.gender,
+        patient_membership=body.patientInfo.membership,
+        description=body.description,
+        notes=body.notes,
+        timeline=timeline,
+        caller_name=body.caller.get("name") if body.caller else None,
+        caller_phone=body.caller.get("phone") if body.caller else None,
+        caller_anonymous=body.callerAnonymous,
+        caller_phone_unavailable_reason=body.callerPhoneUnavailableReason,
+        payment_method=body.paymentMethod,
+        medical_aid_provider_id=body.medicalAidProviderId,
+        medical_aid_membership=body.medicalAidMembership,
+        police_required=body.policeRequired,
+        fire_required=body.fireRequired,
+        transfer_from_hospital_id=body.transferFromHospitalId,
+        transfer_to_hospital_id=body.transferToHospitalId,
+        transfer_type=body.transferType,
+        booking_datetime=booking_dt,
+        booking_confirmed=body.bookingConfirmed,
+        booking_confirmed_by=body.bookingConfirmedBy,
+        tenant_id=current_user.tenant_id,
+        created_by=current_user.id,
+    )
+    db.add(incident)
+    await db.commit()
+    await db.refresh(incident)
+
+    # Resolve hospital names for response
+    from_hospital_name: Optional[str] = None
+    to_hospital_name: Optional[str] = None
+    if body.transferFromHospitalId:
+        h = await db.get(Hospital, body.transferFromHospitalId)
+        if h:
+            from_hospital_name = h.name
+    if body.transferToHospitalId:
+        h = await db.get(Hospital, body.transferToHospitalId)
+        if h:
+            to_hospital_name = h.name
+
+    out = IncidentOut.from_orm(incident)
+    out.transferFromHospital = from_hospital_name
+    out.transferToHospital = to_hospital_name
+    return out
