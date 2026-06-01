@@ -25,6 +25,8 @@ from app.core.security import hash_password
 from app.models.ambulance import Ambulance
 from app.models.crew import Crew
 from app.models.incident import Incident
+import app.models.incident_patient  # noqa: F401
+import app.models.medical_aid_provider  # noqa: F401
 from app.models.user import User
 
 
@@ -350,8 +352,10 @@ async def seed(engine):
     async with SessionLocal() as session:
         # Users
         existing_users = (await session.execute(select(User))).scalars().all()
-        if not existing_users:
-            for u in USERS:
+        existing_user_ids = {str(user.id) for user in existing_users}
+        missing_users = [u for u in USERS if u["id"] not in existing_user_ids]
+        if missing_users:
+            for u in missing_users:
                 user = User(
                     id=u["id"],
                     email=u["email"],
@@ -362,41 +366,49 @@ async def seed(engine):
                     tenant_name=u["tenant_name"],
                 )
                 session.add(user)
-            print(f"  ✓ Seeded {len(USERS)} users (password: demo1234)")
+            await session.commit()
+            print(f"  ✓ Seeded {len(missing_users)} users (password: demo1234)")
         else:
             print(f"  — Users already exist ({len(existing_users)} rows), skipping")
 
         # Ambulances
         existing_ambs = (await session.execute(select(Ambulance))).scalars().all()
-        if not existing_ambs:
-            for a in AMBULANCES:
+        existing_amb_ids = {amb.id for amb in existing_ambs}
+        missing_ambs = [a for a in AMBULANCES if a["id"] not in existing_amb_ids]
+        if missing_ambs:
+            for a in missing_ambs:
                 amb = Ambulance(**a)
                 session.add(amb)
-            print(f"  ✓ Seeded {len(AMBULANCES)} ambulances")
+            await session.commit()
+            print(f"  ✓ Seeded {len(missing_ambs)} ambulances")
         else:
             print(f"  — Ambulances already exist ({len(existing_ambs)} rows), skipping")
 
         # Incidents
         existing_incs = (await session.execute(select(Incident))).scalars().all()
-        if not existing_incs:
-            for i in INCIDENTS:
+        existing_inc_ids = {inc.id for inc in existing_incs}
+        missing_incs = [i for i in INCIDENTS if i["id"] not in existing_inc_ids]
+        if missing_incs:
+            for i in missing_incs:
                 inc = Incident(**i)
                 session.add(inc)
-            print(f"  ✓ Seeded {len(INCIDENTS)} incidents")
+            await session.commit()
+            print(f"  ✓ Seeded {len(missing_incs)} incidents")
         else:
             print(f"  — Incidents already exist ({len(existing_incs)} rows), skipping")
 
         # Crew members
         existing_crew = (await session.execute(select(Crew))).scalars().all()
-        if not existing_crew:
-            for c in CREWS:
+        existing_crew_ids = {crew.id for crew in existing_crew}
+        missing_crew = [c for c in CREWS if c["id"] not in existing_crew_ids]
+        if missing_crew:
+            for c in missing_crew:
                 crew = Crew(**c)
                 session.add(crew)
-            print(f"  ✓ Seeded {len(CREWS)} crew members")
+            await session.commit()
+            print(f"  ✓ Seeded {len(missing_crew)} crew members")
         else:
             print(f"  — Crew already exist ({len(existing_crew)} rows), skipping")
-
-        await session.commit()
 
 
 async def main():

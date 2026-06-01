@@ -34,6 +34,8 @@ import app.models.assignment  # noqa: F401
 import app.models.gps_tracking  # noqa: F401
 import app.models.escalation    # noqa: F401
 import app.models.hospital      # noqa: F401
+import app.models.incident_patient  # noqa: F401
+import app.models.medical_aid_provider  # noqa: F401
 
 
 def split_sql(sql: str) -> list[str]:
@@ -113,14 +115,11 @@ async def main():
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "migrations", "versions"
     )
-    migrations = [
-        "001_initial_schema.sql",
-        "002_phase2_schema.sql",
-        "003_ambulance_tracker_mapping.sql",
-        "004_handover_column.sql",
-        "005_escalation.sql",
-        "006_hospitals.sql",
-    ]
+    migrations = sorted(
+        filename
+        for filename in os.listdir(migrations_dir)
+        if filename.endswith(".sql")
+    )
     print("Running SQL migrations...")
     for filename in migrations:
         path = os.path.join(migrations_dir, filename)
