@@ -14,7 +14,7 @@ Or called from init_db.py via seed(engine).
 import asyncio
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -215,11 +215,35 @@ CREWS = [
 ]
 
 # ─── Sample Incidents (Harare context) ────────────────────────────────────────
+# Timestamps are computed at import time so incidents always appear "live" —
+# INC001 = 14 min ago (just incoming), INC002 = 10 min ago (dispatched),
+# INC003 = 25 min ago (completed, used for PCR / claims demo).
+
+def _now():
+    return datetime.now(timezone.utc)
+
+def _ago(**kwargs):
+    return _now() - timedelta(**kwargs)
+
+def _fmt(dt):
+    """HH:MM local-ish label for timeline strings."""
+    return dt.strftime("%H:%M")
+
+_t_inc001 = _ago(minutes=14)
+_t_inc002_call = _ago(minutes=10)
+_t_inc002_dispatch = _ago(minutes=8)
+_t_inc002_enroute = _ago(minutes=7)
+_t_inc003_call = _ago(minutes=25)
+_t_inc003_dispatch = _ago(minutes=22)
+_t_inc003_enroute = _ago(minutes=20)
+_t_inc003_scene = _ago(minutes=13)
+_t_inc003_stable = _ago(minutes=5)
+_t_inc003_done = _ago(minutes=3)
 
 INCIDENTS = [
     {
         "id": "INC001",
-        "call_time": datetime(2026, 2, 24, 8, 15, 0, tzinfo=timezone.utc),
+        "call_time": _t_inc001,
         "status": "incoming",
         "priority": "critical",
         "type": "Cardiac Arrest",
@@ -233,14 +257,14 @@ INCIDENTS = [
         "description": "Caller reports 58-year-old male experiencing severe chest pain radiating to left arm, shortness of breath, and profuse sweating. Patient is conscious but distressed. Wife states history of hypertension.",
         "notes": "Caller: Mrs Moyo, +263 77 123 4567",
         "timeline": [
-            {"time": "08:15", "event": "Call received", "user": "Michael Banda"},
+            {"time": _fmt(_t_inc001), "event": "Call received", "user": "Michael Banda"},
         ],
         "tenant_id": "MARS-001",
     },
     {
         "id": "INC002",
-        "call_time": datetime(2026, 2, 24, 9, 30, 0, tzinfo=timezone.utc),
-        "status": "incoming",
+        "call_time": _t_inc002_call,
+        "status": "dispatched",
         "priority": "high",
         "type": "Motor Vehicle Accident",
         "location_lat": -17.8300,
@@ -252,14 +276,17 @@ INCIDENTS = [
         "patient_membership": None,
         "description": "Two-vehicle collision at major intersection. Caller reports at least 3 casualties, one unresponsive. Traffic backing up. Police notified.",
         "notes": "Caller: bystander, +263 77 234 5678",
+        "assigned_ambulance_id": "AMB002",
         "timeline": [
-            {"time": "09:30", "event": "Call received", "user": "Michael Banda"},
+            {"time": _fmt(_t_inc002_call), "event": "Call received", "user": "Michael Banda"},
+            {"time": _fmt(_t_inc002_dispatch), "event": "Ambulance MARS-02 dispatched", "user": "Michael Banda"},
+            {"time": _fmt(_t_inc002_enroute), "event": "En route to scene", "user": "David Mutasa"},
         ],
         "tenant_id": "MARS-001",
     },
     {
         "id": "INC003",
-        "call_time": datetime(2026, 2, 24, 7, 0, 0, tzinfo=timezone.utc),
+        "call_time": _t_inc003_call,
         "status": "completed",
         "priority": "medium",
         "type": "Diabetic Emergency",
@@ -273,13 +300,13 @@ INCIDENTS = [
         "description": "Caller reports family member found unresponsive at home. Known diabetic. Last seen normal 2 hours ago.",
         "notes": "Resolved — patient stabilised with glucose administration",
         "timeline": [
-            {"time": "07:00", "event": "Call received", "user": "Michael Banda"},
-            {"time": "07:03", "event": "Ambulance MARS-01 dispatched", "user": "Michael Banda"},
-            {"time": "07:14", "event": "En route to scene", "user": "David Mutasa"},
-            {"time": "07:22", "event": "On scene", "user": "David Mutasa"},
-            {"time": "07:45", "event": "Patient stabilised — no transport required", "user": "David Mutasa"},
-            {"time": "07:50", "event": "Patient care report submitted", "user": "David Mutasa"},
-            {"time": "07:50", "event": "Incident completed", "user": "System"},
+            {"time": _fmt(_t_inc003_call), "event": "Call received", "user": "Michael Banda"},
+            {"time": _fmt(_t_inc003_dispatch), "event": "Ambulance MARS-01 dispatched", "user": "Michael Banda"},
+            {"time": _fmt(_t_inc003_enroute), "event": "En route to scene", "user": "David Mutasa"},
+            {"time": _fmt(_t_inc003_scene), "event": "On scene", "user": "David Mutasa"},
+            {"time": _fmt(_t_inc003_stable), "event": "Patient stabilised — no transport required", "user": "David Mutasa"},
+            {"time": _fmt(_t_inc003_done), "event": "Patient care report submitted", "user": "David Mutasa"},
+            {"time": _fmt(_t_inc003_done), "event": "Incident completed", "user": "System"},
         ],
         "patient_care_report": {
             "chiefComplaint": "Hypoglycaemia / altered consciousness",
@@ -305,12 +332,12 @@ INCIDENTS = [
                 "Patient regained consciousness within 5 minutes",
             ],
             "medicationsAdministered": [
-                {"medication": "Dextrose 50%", "dose": "50ml", "route": "IV", "time": "07:25"},
+                {"medication": "Dextrose 50%", "dose": "50ml", "route": "IV", "time": _fmt(_t_inc003_scene)},
             ],
             "patientDisposition": "Refused hospital transport. Remained with family. GP follow-up advised.",
             "responseTime": "7 minutes",
-            "arrivalTime": "07:22",
-            "departureTime": "07:50",
+            "arrivalTime": _fmt(_t_inc003_scene),
+            "departureTime": _fmt(_t_inc003_done),
         },
         "tenant_id": "MARS-001",
     },
@@ -373,9 +400,12 @@ async def seed(engine):
 
 
 async def main():
-    import app.models.user       # noqa: F401
-    import app.models.ambulance  # noqa: F401
-    import app.models.incident   # noqa: F401
+    import app.models.user                  # noqa: F401
+    import app.models.ambulance             # noqa: F401
+    import app.models.incident              # noqa: F401
+    import app.models.hospital              # noqa: F401
+    import app.models.incident_patient      # noqa: F401
+    import app.models.medical_aid_provider  # noqa: F401
 
     from app.config import get_settings
     settings = get_settings()

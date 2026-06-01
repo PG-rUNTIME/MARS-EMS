@@ -89,10 +89,10 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'critical': return 'bg-red-600 text-white border-red-700';
-      case 'urgent':   return 'bg-orange-500 text-white border-orange-600';
-      case 'high':     return 'bg-orange-400 text-white border-orange-500';
-      case 'medium':   return 'bg-yellow-500 text-white border-yellow-600';
-      default:         return 'bg-blue-500 text-white border-blue-600';
+      case 'urgent':   return 'bg-orange-100 text-orange-800 border-orange-300';
+      case 'high':     return 'bg-amber-100 text-amber-800 border-amber-300';
+      case 'medium':   return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+      default:         return 'bg-blue-100 text-blue-800 border-blue-300';
     }
   };
 
@@ -131,28 +131,28 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
   const dispatchingIncident = incidents.find(i => i.id === dispatchingIncidentId) ?? null;
 
   return (
-    <div className="h-full flex flex-col bg-gray-900 text-white">
+    <div className="h-full flex flex-col bg-slate-50 text-slate-950">
       {/* Top Status Bar */}
-      <div className="bg-black border-b border-gray-700 px-6 py-3">
+      <div className="bg-white border-b border-slate-200 px-6 py-3 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-6">
             <div className="flex items-center gap-2">
-              <div className="h-3 w-3 bg-green-500 rounded-full animate-pulse" />
-              <span className="text-sm font-medium text-green-400">SYSTEM OPERATIONAL</span>
+              <div className="h-3 w-3 bg-emerald-500 rounded-full animate-pulse" />
+              <span className="text-sm font-semibold text-emerald-700">SYSTEM OPERATIONAL</span>
             </div>
-            <div className="text-sm text-gray-400">
+            <div className="text-sm text-slate-500">
               {currentTime.toLocaleTimeString('en-GB', { hour12: false })} •{' '}
               {currentTime.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-1 bg-red-900/50 border border-red-700 rounded">
-              <AlertCircle className="h-4 w-4 text-red-400" />
-              <span className="text-sm font-medium">{criticalIncidents} CRITICAL</span>
+            <div className="flex items-center gap-2 px-3 py-1 bg-red-50 border border-red-200 rounded text-red-700">
+              <AlertCircle className="h-4 w-4 text-red-600" />
+              <span className="text-sm font-semibold">{criticalIncidents} CRITICAL</span>
             </div>
-            <div className="flex items-center gap-2 px-3 py-1 bg-green-900/50 border border-green-700 rounded">
-              <CheckCircle2 className="h-4 w-4 text-green-400" />
-              <span className="text-sm font-medium">{availableUnits} UNITS READY</span>
+            <div className="flex items-center gap-2 px-3 py-1 bg-emerald-50 border border-emerald-200 rounded text-emerald-700">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <span className="text-sm font-semibold">{availableUnits} UNITS READY</span>
             </div>
           </div>
         </div>
@@ -161,8 +161,8 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
       {/* Main Content */}
       <div className="flex-1 overflow-hidden flex">
         {/* Left Panel — Active Incidents */}
-        <div className="w-1/2 border-r border-gray-700 flex flex-col">
-          <div className="bg-gray-800 border-b border-gray-700 px-6 py-4">
+        <div className="w-1/2 border-r border-slate-200 flex flex-col">
+          <div className="bg-white border-b border-slate-200 px-6 py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Radio className="h-5 w-5 text-red-500" />
@@ -181,7 +181,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-gray-600 text-gray-300 hover:bg-gray-700"
+                  className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                   onClick={() => onNavigate ? onNavigate('map-view') : undefined}
                 >
                   <MapIcon className="h-4 w-4 mr-2" />
@@ -197,13 +197,13 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
               .map((incident: Incident) => (
               <Card
                 key={incident.id}
-                className={`bg-gray-800 border-2 ${
+                className={`bg-white border-2 shadow-sm ${
                   incident.priority === 'critical'
-                    ? 'border-red-600 shadow-lg shadow-red-900/50'
+                    ? 'border-red-500 shadow-lg shadow-red-100'
                     : incident.priority === 'urgent' || incident.priority === 'high'
-                    ? 'border-orange-600'
-                    : 'border-gray-600'
-                } hover:shadow-xl transition-all cursor-pointer`}
+                    ? 'border-orange-400'
+                    : 'border-slate-200'
+                } hover:shadow-md transition-all cursor-pointer`}
                 onClick={() => setSelectedIncident(incident)}
               >
                 <CardContent className="p-4">
@@ -216,30 +216,30 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                         {incident.status.replace(/_/g, ' ').toUpperCase()}
                       </Badge>
                       {(incident as any).incidentCategory === 'transfer' && (
-                        <Badge className="bg-blue-700 text-blue-100 text-xs border border-blue-500">
+                        <Badge className="bg-blue-100 text-blue-800 text-xs border border-blue-300">
                           TRANSFER
                         </Badge>
                       )}
                       {(incident as any).policeRequired && (
-                        <Badge className="bg-slate-700 text-slate-200 text-xs border border-slate-500">POLICE</Badge>
+                        <Badge className="bg-slate-100 text-slate-700 text-xs border border-slate-300">POLICE</Badge>
                       )}
                       {(incident as any).fireRequired && (
-                        <Badge className="bg-orange-800 text-orange-200 text-xs border border-orange-600">FIRE</Badge>
+                        <Badge className="bg-orange-100 text-orange-800 text-xs border border-orange-300">FIRE</Badge>
                       )}
                     </div>
-                    <div className="flex flex-col items-end text-white">
+                    <div className="flex flex-col items-end text-slate-700">
                       <div className="flex items-center gap-1">
                         <Clock className="h-4 w-4" />
                         <span className="font-mono text-sm font-bold">{getElapsed(incident.callTime)}</span>
                       </div>
-                      <span className="text-xs text-gray-500">elapsed</span>
+                      <span className="text-xs text-slate-500">elapsed</span>
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <div>
-                      <h3 className="font-bold text-white text-base mb-1">{incident.type}</h3>
-                      <div className="flex items-center gap-2 text-gray-300 text-sm">
+                      <h3 className="font-bold text-slate-950 text-base mb-1">{incident.type}</h3>
+                      <div className="flex items-center gap-2 text-slate-600 text-sm">
                         <MapPin className="h-3.5 w-3.5" />
                         <span>{incident.location.address}</span>
                       </div>
@@ -248,15 +248,15 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                     {incident.assignedAmbulance && (
                       <div className="flex items-center gap-2 text-sm">
                         <Ambulance className="h-3.5 w-3.5 text-blue-400" />
-                        <span className="text-blue-400 font-medium">{incident.assignedAmbulance}</span>
+                        <span className="text-blue-700 font-medium">{incident.assignedAmbulance}</span>
                         {incident.crew.length > 0 && (
-                          <span className="text-gray-400">• {incident.crew.join(', ')}</span>
+                          <span className="text-slate-500">• {incident.crew.join(', ')}</span>
                         )}
                       </div>
                     )}
 
                     {incident.status === 'incoming' && (
-                      <div className="mt-3 pt-3 border-t border-gray-700 flex gap-2">
+                      <div className="mt-3 pt-3 border-t border-slate-200 flex gap-2">
                         <Button
                           size="sm"
                           className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold"
@@ -271,7 +271,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="border-gray-600 text-gray-300 hover:bg-gray-700"
+                          className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedIncident(incident);
@@ -287,7 +287,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
             ))}
 
             {activeIncidents === 0 && (
-              <div className="flex flex-col items-center justify-center h-64 text-gray-500">
+              <div className="flex flex-col items-center justify-center h-64 text-slate-500">
                 <CheckCircle2 className="h-16 w-16 mb-4" />
                 <p className="text-lg font-medium">No Active Incidents</p>
                 <p className="text-sm">All clear — System ready</p>
@@ -298,7 +298,7 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
 
         {/* Right Panel — Resource Status */}
         <div className="w-1/2 flex flex-col">
-          <div className="bg-gray-800 border-b border-gray-700 px-6 py-4">
+          <div className="bg-white border-b border-slate-200 px-6 py-4">
             <div className="flex items-center gap-3">
               <Ambulance className="h-5 w-5 text-blue-500" />
               <h2 className="text-lg font-bold">RESOURCE STATUS</h2>
@@ -307,54 +307,54 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
           </div>
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-4 gap-3 p-4 bg-gray-800/50">
-            <Card className="bg-green-900/30 border-green-700">
+          <div className="grid grid-cols-4 gap-3 p-4 bg-slate-100/80 border-b border-slate-200">
+            <Card className="bg-emerald-50 border-emerald-200">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-green-400 font-medium">AVAILABLE</p>
-                    <p className="text-2xl font-bold text-white mt-1">{availableUnits}</p>
+                    <p className="text-xs text-emerald-700 font-semibold">AVAILABLE</p>
+                    <p className="text-2xl font-bold text-slate-950 mt-1">{availableUnits}</p>
                   </div>
-                  <CheckCircle2 className="h-8 w-8 text-green-400" />
+                  <CheckCircle2 className="h-8 w-8 text-emerald-600" />
                 </div>
               </CardContent>
             </Card>
-            <Card className="bg-yellow-900/30 border-yellow-700">
+            <Card className="bg-amber-50 border-amber-200">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-yellow-400 font-medium">DISPATCHED</p>
-                    <p className="text-2xl font-bold text-white mt-1">
+                    <p className="text-xs text-amber-700 font-semibold">DISPATCHED</p>
+                    <p className="text-2xl font-bold text-slate-950 mt-1">
                       {ambulances.filter(a => a.status === 'dispatched').length}
                     </p>
                   </div>
-                  <Activity className="h-8 w-8 text-yellow-400" />
+                  <Activity className="h-8 w-8 text-amber-500" />
                 </div>
               </CardContent>
             </Card>
-            <Card className="bg-purple-900/30 border-purple-700">
+            <Card className="bg-violet-50 border-violet-200">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-purple-400 font-medium">ON SCENE</p>
-                    <p className="text-2xl font-bold text-white mt-1">
+                    <p className="text-xs text-violet-700 font-semibold">ON SCENE</p>
+                    <p className="text-2xl font-bold text-slate-950 mt-1">
                       {ambulances.filter(a => a.status === 'on_scene').length}
                     </p>
                   </div>
-                  <MapPin className="h-8 w-8 text-purple-400" />
+                  <MapPin className="h-8 w-8 text-violet-500" />
                 </div>
               </CardContent>
             </Card>
-            <Card className="bg-blue-900/30 border-blue-700">
+            <Card className="bg-blue-50 border-blue-200">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-blue-400 font-medium">IN TRANSIT</p>
-                    <p className="text-2xl font-bold text-white mt-1">
+                    <p className="text-xs text-blue-700 font-semibold">IN TRANSIT</p>
+                    <p className="text-2xl font-bold text-slate-950 mt-1">
                       {ambulances.filter(a => a.status === 'transporting').length}
                     </p>
                   </div>
-                  <TrendingUp className="h-8 w-8 text-blue-400" />
+                  <TrendingUp className="h-8 w-8 text-blue-500" />
                 </div>
               </CardContent>
             </Card>
@@ -365,17 +365,17 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
             {ambulances.map((ambulance) => (
               <Card
                 key={ambulance.id}
-                className={`bg-gray-800 border ${
-                  ambulance.status === 'available' ? 'border-green-600' : 'border-yellow-600'
-                } hover:shadow-lg transition-all`}
+                className={`bg-white border ${
+                  ambulance.status === 'available' ? 'border-emerald-300' : 'border-amber-300'
+                } shadow-sm hover:shadow-md transition-all`}
               >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <Ambulance className={`h-5 w-5 ${
-                        ambulance.status === 'available' ? 'text-green-400' : 'text-yellow-400'
+                        ambulance.status === 'available' ? 'text-emerald-600' : 'text-amber-500'
                       }`} />
-                      <span className="font-bold text-white text-lg">{ambulance.callSign}</span>
+                      <span className="font-bold text-slate-950 text-lg">{ambulance.callSign}</span>
                     </div>
                     <Badge className={`${getStatusColor(ambulance.status)} font-semibold border`}>
                       {ambulance.status.replace(/_/g, ' ').toUpperCase()}
@@ -383,23 +383,23 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
                   </div>
 
                   <div className="space-y-2 text-sm">
-                    <div className="flex items-center gap-2 text-gray-300">
+                    <div className="flex items-center gap-2 text-slate-600">
                       <Navigation className="h-3.5 w-3.5" />
                       <span>{ambulance.base}</span>
                     </div>
                     {ambulance.crew.length > 0 && (
-                      <div className="flex items-center gap-2 text-gray-300">
+                      <div className="flex items-center gap-2 text-slate-600">
                         <Users className="h-3.5 w-3.5" />
                         <span>{ambulance.crew.join(', ')}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-gray-700">
+                  <div className="mt-3 pt-3 border-t border-slate-200">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="w-full border-gray-600 text-gray-300 hover:bg-blue-900/40 hover:border-blue-500 hover:text-blue-300 transition-colors"
+                      className="w-full border-slate-300 bg-white text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
                       onClick={() => navigate(`/map-view?focus=${ambulance.callSign}`)}
                     >
                       <LocateFixed className="h-3.5 w-3.5 mr-2" />
@@ -414,11 +414,11 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
       </div>
 
       {/* Keyboard Shortcuts Hint */}
-      <div className="bg-black border-t border-gray-700 px-6 py-2">
-        <div className="flex items-center gap-6 text-xs text-gray-500">
-          <span><kbd className="px-2 py-1 bg-gray-800 rounded">Ctrl+N</kbd> New Incident</span>
-          <span><kbd className="px-2 py-1 bg-gray-800 rounded">Ctrl+M</kbd> Map View</span>
-          <span><kbd className="px-2 py-1 bg-gray-800 rounded">Ctrl+D</kbd> Dispatch</span>
+      <div className="bg-white border-t border-slate-200 px-6 py-2">
+        <div className="flex items-center gap-6 text-xs text-slate-500">
+          <span><kbd className="px-2 py-1 bg-slate-100 text-slate-700 rounded border border-slate-200">Ctrl+N</kbd> New Incident</span>
+          <span><kbd className="px-2 py-1 bg-slate-100 text-slate-700 rounded border border-slate-200">Ctrl+M</kbd> Map View</span>
+          <span><kbd className="px-2 py-1 bg-slate-100 text-slate-700 rounded border border-slate-200">Ctrl+D</kbd> Dispatch</span>
         </div>
       </div>
 

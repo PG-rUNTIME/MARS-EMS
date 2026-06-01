@@ -15,6 +15,15 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql+asyncpg://mars:mars@localhost:5432/mars_ems"
 
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            return "postgresql+asyncpg://" + v[len("postgres://"):]
+        if v.startswith("postgresql://") and not v.startswith("postgresql+asyncpg://"):
+            return "postgresql+asyncpg://" + v[len("postgresql://"):]
+        return v
+
     # Security — must be set via SECRET_KEY env var; generate with: openssl rand -hex 32
     secret_key: str
     access_token_expire_minutes: int = 480
