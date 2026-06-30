@@ -1,35 +1,35 @@
-// Bases service — mock implementation
-// Replace mock logic with apiGet/apiPost/apiPut calls when backend is ready.
+// Bases service — real API implementation
+import { apiGet, apiPost, apiPut } from './api';
 
-import type { BaseLocation } from '@/app/utils/mockData';
-import { baseLocations as mockBases } from '@/app/utils/mockData';
-
-let basesStore = [...mockBases];
+export interface BaseLocation {
+  id: string;
+  name: string;
+  city?: string;
+  address?: string;
+  phone?: string;
+  active: boolean;
+}
 
 export async function getBases(): Promise<BaseLocation[]> {
-  return [...basesStore];
+  return apiGet<BaseLocation[]>('/bases');
 }
 
 export async function getBaseById(id: string): Promise<BaseLocation | undefined> {
-  return basesStore.find((b) => b.id === id);
+  try {
+    return await apiGet<BaseLocation>(`/bases/${id}`);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function createBase(data: Omit<BaseLocation, 'id'>): Promise<BaseLocation> {
-  const base: BaseLocation = {
-    ...data,
-    id: `BASE${String(basesStore.length + 1).padStart(3, '0')}`,
-  };
-  basesStore = [...basesStore, base];
-  return base;
+  return apiPost<BaseLocation>('/bases', data);
 }
 
-export async function updateBase(
-  id: string,
-  data: Partial<BaseLocation>
-): Promise<BaseLocation | undefined> {
-  const index = basesStore.findIndex((b) => b.id === id);
-  if (index === -1) return undefined;
-
-  basesStore[index] = { ...basesStore[index], ...data };
-  return basesStore[index];
+export async function updateBase(id: string, data: Partial<BaseLocation>): Promise<BaseLocation | undefined> {
+  try {
+    return await apiPut<BaseLocation>(`/bases/${id}`, data);
+  } catch {
+    return undefined;
+  }
 }

@@ -9,6 +9,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/app/components/ui/badge';
 import type { Incident } from '@/app/utils/mockData';
 import { useAppState } from '@/app/contexts/AppStateContext';
+import { checkVital, type VitalType } from '@/app/utils/clinicalRanges';
+
+function VitalWarning({ type, rawValue }: { type: VitalType; rawValue: string }) {
+  const num = parseFloat(rawValue.replace(/[^\d.]/g, ''));
+  if (!rawValue || isNaN(num)) return null;
+  const result = checkVital(type, num);
+  if (result.status === 'normal') return null;
+  return (
+    <span className={`text-xs font-medium px-2 py-0.5 rounded-full mt-1 inline-block ${
+      result.status === 'critical'
+        ? 'bg-red-100 text-red-700'
+        : 'bg-yellow-100 text-yellow-700'
+    }`}>
+      {result.message}
+    </span>
+  );
+}
 
 interface PatientCareReportProps {
   incident: Incident;
@@ -292,6 +309,7 @@ export function PatientCareReport({
                   placeholder="120/80"
                   className="mt-1 h-12 text-base"
                 />
+                <VitalWarning type="bpSystolic" rawValue={bloodPressure.split('/')[0] ?? ''} />
               </div>
               <div>
                 <Label htmlFor="heartRate" className="text-sm font-medium">Heart Rate</Label>
@@ -302,6 +320,7 @@ export function PatientCareReport({
                   placeholder="75 bpm"
                   className="mt-1 h-12 text-base"
                 />
+                <VitalWarning type="heartRate" rawValue={heartRate} />
               </div>
             </div>
 
@@ -315,6 +334,7 @@ export function PatientCareReport({
                   placeholder="16/min"
                   className="mt-1 h-12 text-base"
                 />
+                <VitalWarning type="respiratoryRate" rawValue={respiratoryRate} />
               </div>
               <div>
                 <Label htmlFor="oxygenSaturation" className="text-sm font-medium">O₂ Saturation</Label>
@@ -325,6 +345,7 @@ export function PatientCareReport({
                   placeholder="98%"
                   className="mt-1 h-12 text-base"
                 />
+                <VitalWarning type="spo2" rawValue={oxygenSaturation} />
               </div>
             </div>
 
@@ -338,6 +359,7 @@ export function PatientCareReport({
                   placeholder="37°C"
                   className="mt-1 h-12 text-base"
                 />
+                <VitalWarning type="temperature" rawValue={temperature} />
               </div>
               <div>
                 <Label htmlFor="glucoseLevel" className="text-sm font-medium">Blood Glucose</Label>

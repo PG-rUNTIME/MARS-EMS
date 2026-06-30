@@ -1,159 +1,157 @@
-import { ScanLine, Upload, CheckCircle2, AlertCircle, FileText, X } from 'lucide-react';
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/components/ui/card';
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  ScanLine,
+  Search,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
-import { Progress } from '@/app/components/ui/progress';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/app/components/ui/dialog';
 import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
+import { Progress } from '@/app/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/components/ui/select';
 import { Textarea } from '@/app/components/ui/textarea';
-import { Badge } from '@/app/components/ui/badge';
-import type { Document as DocumentType, DocumentType as DocType } from '@/app/utils/mockData';
+import { DOCUMENT_TYPE_LABELS, uploadDocument, type Document, type DocumentType } from '@/app/services/documents';
+import { API_BASE_URL } from '@/app/services/api';
 
-interface DigitizationProps {
-  onDocumentUploaded?: (document: DocumentType) => void;
-}
-
-interface UploadingFile {
+interface UploadEntry {
   id: string;
   name: string;
   progress: number;
   status: 'uploading' | 'processing' | 'completed' | 'error';
+  ocrText?: string;
 }
 
-export function Digitization({ onDocumentUploaded }: DigitizationProps) {
+export function Digitization() {
   const [showUploadDialog, setShowUploadDialog] = useState(false);
-  const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
-  const [recentScans, setRecentScans] = useState<DocumentType[]>([]);
-  
+  const [uploads, setUploads] = useState<UploadEntry[]>([]);
+  const [recentDocs, setRecentDocs] = useState<Document[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   // Form state
-  const [documentTitle, setDocumentTitle] = useState('');
-  const [documentType, setDocumentType] = useState<DocType>('patient_care_report');
+  const [title, setTitle] = useState('');
+  const [docType, setDocType] = useState<DocumentType>('patient_care_report');
   const [incidentId, setIncidentId] = useState('');
   const [patientName, setPatientName] = useState('');
   const [tags, setTags] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      // Auto-populate title if empty
-      if (!documentTitle) {
-        setDocumentTitle(file.name.replace(/\.[^/.]+$/, ''));
-      }
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('File must be under 10 MB');
+      return;
     }
+    setSelectedFile(file);
+    setUploadError(null);
+    if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ''));
   };
 
-  const handleUpload = () => {
-    if (!selectedFile || !documentTitle) return;
+  const handleUpload = async () => {
+    if (!selectedFile || !title) return;
+    setUploading(true);
+    setUploadError(null);
 
-    // Create uploading file entry
-    const uploadingFile: UploadingFile = {
-      id: `UPLOAD-${Date.now()}`,
+    const entryId = `UPLOAD-${Date.now()}`;
+    const entry: UploadEntry = {
+      id: entryId,
       name: selectedFile.name,
       progress: 0,
-      status: 'uploading'
+      status: 'uploading',
     };
+    setUploads((prev) => [entry, ...prev]);
 
-    setUploadingFiles([uploadingFile, ...uploadingFiles]);
-
-    // Simulate upload progress
-    const progressInterval = setInterval(() => {
-      setUploadingFiles(prev => 
-        prev.map(f => {
-          if (f.id === uploadingFile.id) {
-            const newProgress = Math.min(f.progress + 20, 100);
-            const newStatus = newProgress === 100 ? 'processing' : 'uploading';
-            return { ...f, progress: newProgress, status: newStatus };
-          }
-          return f;
-        })
+    // Simulate upload progress visually while the real request is in flight
+    let fakeProgress = 0;
+    const progressTimer = setInterval(() => {
+      fakeProgress = Math.min(fakeProgress + 15, 85);
+      setUploads((prev) =>
+        prev.map((u) => (u.id === entryId ? { ...u, progress: fakeProgress } : u))
       );
     }, 200);
 
-    // Simulate processing complete after upload
-    setTimeout(() => {
-      clearInterval(progressInterval);
-      
-      setUploadingFiles(prev => 
-        prev.map(f => 
-          f.id === uploadingFile.id 
-            ? { ...f, status: 'completed' }
-            : f
-        )
+    try {
+      setUploads((prev) =>
+        prev.map((u) => (u.id === entryId ? { ...u, status: 'processing', progress: 90 } : u))
       );
 
-      // Create document entry
-      const newDocument: DocumentType = {
-        id: `DOC${Date.now()}`,
-        type: documentType,
-        title: documentTitle,
+      const doc = await uploadDocument({
+        file: selectedFile,
+        title,
+        documentType: docType,
         incidentId: incidentId || undefined,
         patientName: patientName || undefined,
-        createdDate: new Date().toISOString(),
-        createdBy: 'Current User',
-        status: 'completed',
-        tags: tags ? tags.split(',').map(t => t.trim()) : ['digitized'],
-        fileUrl: URL.createObjectURL(selectedFile)
-      };
+        tags: tags ? tags.split(',').map((t) => t.trim()).filter(Boolean) : undefined,
+        notes: notes || undefined,
+      });
 
-      // Add to recent scans
-      setRecentScans([newDocument, ...recentScans]);
-
-      // Notify parent component
-      if (onDocumentUploaded) {
-        onDocumentUploaded(newDocument);
-      }
-
-      // Reset form and close dialog
+      clearInterval(progressTimer);
+      setUploads((prev) =>
+        prev.map((u) =>
+          u.id === entryId
+            ? { ...u, status: 'completed', progress: 100, ocrText: doc.ocrText }
+            : u
+        )
+      );
+      setRecentDocs((prev) => [doc, ...prev]);
       setTimeout(() => {
         setShowUploadDialog(false);
         resetForm();
-      }, 1000);
-    }, 1500);
+      }, 1200);
+    } catch (err: unknown) {
+      clearInterval(progressTimer);
+      setUploadError(err instanceof Error ? err.message : 'Upload failed — please try again');
+      setUploads((prev) =>
+        prev.map((u) => (u.id === entryId ? { ...u, status: 'error', progress: 0 } : u))
+      );
+    } finally {
+      setUploading(false);
+    }
   };
 
   const resetForm = () => {
-    setDocumentTitle('');
-    setDocumentType('patient_care_report');
+    setTitle('');
+    setDocType('patient_care_report');
     setIncidentId('');
     setPatientName('');
     setTags('');
     setNotes('');
     setSelectedFile(null);
+    setUploadError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const getStatusIcon = (status: UploadingFile['status']) => {
-    switch (status) {
-      case 'completed':
-        return <CheckCircle2 className="h-5 w-5 text-green-600" />;
-      case 'error':
-        return <AlertCircle className="h-5 w-5 text-red-600" />;
-      default:
-        return <ScanLine className="h-5 w-5 text-blue-600" />;
-    }
-  };
+  const activeCount = uploads.filter((u) => u.status === 'uploading' || u.status === 'processing').length;
+  const completedToday = recentDocs.filter((d) => {
+    return new Date(d.createdAt).toDateString() === new Date().toDateString();
+  }).length;
 
   return (
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Document Digitization</h1>
-        <p className="text-gray-500 mt-1">Convert paper documents to digital format</p>
+        <p className="text-gray-500 mt-1">Upload and digitize paper documents with automatic text extraction</p>
       </div>
 
+      {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Scanned Today</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-600">Uploaded Today</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{recentScans.filter(d => {
-              const today = new Date().toDateString();
-              return new Date(d.createdDate).toDateString() === today;
-            }).length}</div>
+            <div className="text-2xl font-bold">{completedToday}</div>
           </CardContent>
         </Card>
         <Card>
@@ -161,64 +159,81 @@ export function Digitization({ onDocumentUploaded }: DigitizationProps) {
             <CardTitle className="text-sm font-medium text-gray-600">Processing</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {uploadingFiles.filter(f => f.status === 'uploading' || f.status === 'processing').length}
-            </div>
+            <div className="text-2xl font-bold text-blue-600">{activeCount}</div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Completed</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-600">Completed This Session</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{recentScans.length}</div>
+            <div className="text-2xl font-bold text-green-600">{recentDocs.length}</div>
           </CardContent>
         </Card>
       </div>
 
+      {/* Upload Drop Zone */}
       <Card>
         <CardHeader>
-          <CardTitle>Upload & Scan</CardTitle>
-          <CardDescription>Upload scanned documents or use OCR scanning</CardDescription>
+          <CardTitle>Upload & Digitize</CardTitle>
+          <CardDescription>PDF documents are automatically scanned for text. Images are processed with OCR.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div 
+          <div
             className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-red-400 transition-colors cursor-pointer"
             onClick={() => setShowUploadDialog(true)}
           >
             <Upload className="h-12 w-12 mx-auto text-gray-400 mb-4" />
             <p className="text-lg font-medium mb-2">Drop files here or click to upload</p>
-            <p className="text-sm text-gray-500 mb-4">PDF, JPG, PNG up to 10MB</p>
+            <p className="text-sm text-gray-500 mb-4">PDF, JPG, PNG up to 10 MB</p>
             <Button className="bg-red-600 hover:bg-red-700">Select Files</Button>
           </div>
         </CardContent>
       </Card>
 
       {/* Active Uploads */}
-      {uploadingFiles.length > 0 && (
+      {uploads.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Active Uploads</CardTitle>
-            <CardDescription>Files currently being processed</CardDescription>
+            <CardTitle>Upload Queue</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {uploadingFiles.map((file) => (
-                <div key={file.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                  <div className="flex items-center gap-3 flex-1">
-                    {getStatusIcon(file.status)}
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{file.name}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <Progress value={file.progress} className="w-48 h-1" />
-                        <span className="text-xs text-gray-500">
-                          {file.status === 'completed' ? 'Complete' : `${file.progress}%`}
-                        </span>
-                      </div>
+              {uploads.map((u) => (
+                <div key={u.id} className="flex items-start justify-between p-4 bg-gray-50 rounded-lg gap-3">
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    {u.status === 'completed' ? (
+                      <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    ) : u.status === 'error' ? (
+                      <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <ScanLine className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5 animate-pulse" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{u.name}</p>
+                      {u.status !== 'completed' && u.status !== 'error' && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <Progress value={u.progress} className="h-1.5 w-48" />
+                          <span className="text-xs text-gray-500">{u.progress}%</span>
+                        </div>
+                      )}
+                      {u.status === 'completed' && u.ocrText && (
+                        <div className="mt-2 text-xs text-gray-500 bg-green-50 rounded p-2 max-h-16 overflow-hidden">
+                          <Search className="h-3 w-3 inline mr-1 text-green-600" />
+                          <span className="text-green-700 font-medium">Text extracted: </span>
+                          {u.ocrText.slice(0, 120)}{u.ocrText.length > 120 ? '…' : ''}
+                        </div>
+                      )}
+                      {u.status === 'completed' && !u.ocrText && (
+                        <p className="text-xs text-gray-400 mt-1">No searchable text extracted</p>
+                      )}
                     </div>
                   </div>
-                  <Badge variant={file.status === 'completed' ? 'default' : 'outline'}>
-                    {file.status}
+                  <Badge
+                    variant={u.status === 'completed' ? 'default' : u.status === 'error' ? 'destructive' : 'outline'}
+                    className={u.status === 'completed' ? 'bg-green-600' : ''}
+                  >
+                    {u.status}
                   </Badge>
                 </div>
               ))}
@@ -227,30 +242,37 @@ export function Digitization({ onDocumentUploaded }: DigitizationProps) {
         </Card>
       )}
 
-      {/* Recent Scans */}
-      {recentScans.length > 0 && (
+      {/* Recent Documents */}
+      {recentDocs.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Recent Scans</CardTitle>
-            <CardDescription>Recently digitized documents - available in Documents module</CardDescription>
+            <CardTitle>Uploaded This Session</CardTitle>
+            <CardDescription>Documents are now available in the Documents module</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {recentScans.slice(0, 5).map((doc) => (
+              {recentDocs.slice(0, 8).map((doc) => (
                 <div key={doc.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-5 w-5 text-red-600" />
-                    <div>
-                      <p className="font-medium text-sm">{doc.title}</p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileText className="h-5 w-5 text-red-600 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">{doc.title}</p>
                       <div className="flex items-center gap-2 mt-1">
-                        <Badge variant="outline" className="text-xs">{doc.type.replace('_', ' ')}</Badge>
+                        <Badge variant="outline" className="text-xs">
+                          {DOCUMENT_TYPE_LABELS[doc.documentType as DocumentType]}
+                        </Badge>
+                        {doc.ocrStatus === 'done' && (
+                          <span className="text-xs text-green-600 flex items-center gap-1">
+                            <Search className="h-3 w-3" />Searchable
+                          </span>
+                        )}
                         {doc.patientName && (
                           <span className="text-xs text-gray-500">{doc.patientName}</span>
                         )}
                       </div>
                     </div>
                   </div>
-                  <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
                 </div>
               ))}
             </div>
@@ -259,117 +281,113 @@ export function Digitization({ onDocumentUploaded }: DigitizationProps) {
       )}
 
       {/* Upload Dialog */}
-      <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
-        <DialogContent className="sm:max-w-[500px]">
+      <Dialog open={showUploadDialog} onOpenChange={(open) => { if (!open && !uploading) { setShowUploadDialog(false); resetForm(); } }}>
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Upload Document</DialogTitle>
             <DialogDescription>
-              Digitize and upload a document with metadata
+              Digitize and upload a document. Text will be extracted automatically.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            {/* File Input */}
+            {/* File Picker */}
             <div className="space-y-2">
-              <Label htmlFor="file">Select File</Label>
+              <Label>Select File *</Label>
               <div className="border-2 border-dashed rounded-lg p-4 text-center">
                 <input
-                  id="file"
+                  ref={fileInputRef}
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
                   onChange={handleFileSelect}
                   className="hidden"
+                  id="dig-file-input"
                 />
                 {selectedFile ? (
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-5 w-5 text-red-600" />
-                      <span className="text-sm font-medium">{selectedFile.name}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="h-5 w-5 text-red-600 flex-shrink-0" />
+                      <span className="text-sm font-medium truncate">{selectedFile.name}</span>
+                      <span className="text-xs text-gray-400 flex-shrink-0">
+                        ({(selectedFile.size / 1024).toFixed(0)} KB)
+                      </span>
                     </div>
-                    <Button 
-                      size="sm" 
-                      variant="ghost"
-                      onClick={() => setSelectedFile(null)}
-                    >
+                    <Button size="sm" variant="ghost" onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
                       <X className="h-4 w-4" />
                     </Button>
                   </div>
                 ) : (
-                  <label htmlFor="file" className="cursor-pointer">
+                  <label htmlFor="dig-file-input" className="cursor-pointer">
                     <Upload className="h-8 w-8 mx-auto text-gray-400 mb-2" />
                     <p className="text-sm text-gray-600">Click to select file</p>
-                    <p className="text-xs text-gray-400 mt-1">PDF, JPG, PNG up to 10MB</p>
+                    <p className="text-xs text-gray-400 mt-1">PDF, JPG, PNG — max 10 MB</p>
                   </label>
                 )}
               </div>
+              {uploadError && (
+                <p className="text-sm text-red-600 flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4" />{uploadError}
+                </p>
+              )}
             </div>
 
-            {/* Document Title */}
             <div className="space-y-2">
-              <Label htmlFor="title">Document Title *</Label>
+              <Label htmlFor="dig-title">Document Title *</Label>
               <Input
-                id="title"
-                value={documentTitle}
-                onChange={(e) => setDocumentTitle(e.target.value)}
+                id="dig-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
                 placeholder="Enter document title"
               />
             </div>
 
-            {/* Document Type */}
             <div className="space-y-2">
-              <Label htmlFor="type">Document Type *</Label>
-              <Select value={documentType} onValueChange={(value: DocType) => setDocumentType(value)}>
+              <Label>Document Type *</Label>
+              <Select value={docType} onValueChange={(v) => setDocType(v as DocumentType)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="patient_care_report">Patient Care Report</SelectItem>
-                  <SelectItem value="call_sheet">Call Sheet</SelectItem>
-                  <SelectItem value="transfer_form">Transfer Form</SelectItem>
-                  <SelectItem value="claim_form">Claim Form</SelectItem>
-                  <SelectItem value="inventory_form">Inventory Form</SelectItem>
-                  <SelectItem value="incident_report">Incident Report</SelectItem>
+                  {(Object.entries(DOCUMENT_TYPE_LABELS) as [DocumentType, string][]).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
-            {/* Incident ID */}
             <div className="space-y-2">
-              <Label htmlFor="incidentId">Incident ID (Optional)</Label>
+              <Label htmlFor="dig-incident">Incident ID (optional)</Label>
               <Input
-                id="incidentId"
+                id="dig-incident"
                 value={incidentId}
                 onChange={(e) => setIncidentId(e.target.value)}
-                placeholder="e.g., INC001"
+                placeholder="e.g. INC001"
               />
             </div>
 
-            {/* Patient Name */}
             <div className="space-y-2">
-              <Label htmlFor="patientName">Patient Name (Optional)</Label>
+              <Label htmlFor="dig-patient">Patient Name (optional)</Label>
               <Input
-                id="patientName"
+                id="dig-patient"
                 value={patientName}
                 onChange={(e) => setPatientName(e.target.value)}
-                placeholder="Enter patient name"
+                placeholder="Patient name"
               />
             </div>
 
-            {/* Tags */}
             <div className="space-y-2">
-              <Label htmlFor="tags">Tags (Optional)</Label>
+              <Label htmlFor="dig-tags">Tags (optional)</Label>
               <Input
-                id="tags"
+                id="dig-tags"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="Enter tags separated by commas"
+                placeholder="Comma-separated: legacy, scanned, 2024"
               />
             </div>
 
-            {/* Notes */}
             <div className="space-y-2">
-              <Label htmlFor="notes">Notes (Optional)</Label>
+              <Label htmlFor="dig-notes">Notes (optional)</Label>
               <Textarea
-                id="notes"
+                id="dig-notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Additional notes about this document"
@@ -377,20 +395,27 @@ export function Digitization({ onDocumentUploaded }: DigitizationProps) {
               />
             </div>
           </div>
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setShowUploadDialog(false);
-              resetForm();
-            }}>
+            <Button variant="outline" disabled={uploading} onClick={() => { setShowUploadDialog(false); resetForm(); }}>
               Cancel
             </Button>
-            <Button 
+            <Button
               onClick={handleUpload}
-              disabled={!selectedFile || !documentTitle}
+              disabled={!selectedFile || !title || uploading}
               className="bg-red-600 hover:bg-red-700"
             >
-              <Upload className="mr-2 h-4 w-4" />
-              Upload Document
+              {uploading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading…
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Document
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

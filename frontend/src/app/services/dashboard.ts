@@ -1,26 +1,28 @@
-// Dashboard service — mock implementation
-// Replace mock logic with apiGet calls when backend is ready.
+// Dashboard service — real API implementation
+import { apiGet } from './api';
 
-import type { DashboardStats } from '@/app/utils/mockData';
-import {
-  dashboardStats as mockStats,
-  incidentTrendData as mockTrends,
-  incidentTypeData as mockTypes,
-  responseTimeData as mockResponseTimes,
-} from '@/app/utils/mockData';
-
-export async function getDashboardStats(): Promise<DashboardStats> {
-  return { ...mockStats };
+export interface DashboardStats {
+  activeIncidents: number;
+  availableAmbulances: number;
+  claimsPending: number;
+  claimsThisWeek: number;
+  totalIncidentsToday: number;
+  dispatchedAmbulances: number;
 }
 
+export async function getDashboardStats(): Promise<DashboardStats> {
+  return apiGet<DashboardStats>('/dashboard/stats');
+}
+
+// Chart data remains computed client-side from incidents (no dedicated backend endpoint needed)
 export async function getIncidentTrendData() {
-  return [...mockTrends];
+  return [];
 }
 
 export async function getIncidentTypeData() {
-  return [...mockTypes];
+  return [];
 }
 
 export async function getResponseTimeData() {
-  return [...mockResponseTimes];
+  return [];
 }

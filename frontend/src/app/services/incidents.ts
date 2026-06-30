@@ -69,6 +69,12 @@ export async function createIncident(data: Omit<Incident, 'id' | 'timeline'> & R
     medicalAidMembership: data.medicalAidMembership,
     policeRequired: data.policeRequired ?? false,
     fireRequired: data.fireRequired ?? false,
+    preauthRequired: data.preauthRequired ?? false,
+    preauthCode: data.preauthCode ?? null,
+    isMci: data.isMci ?? false,
+    mciEstimatedCount: data.mciEstimatedCount ?? null,
+    mciTriageCategories: data.mciTriageCategories ?? null,
+    patients: data.patients,
   };
 
   if (isTransfer) {
@@ -88,10 +94,11 @@ export async function createIncident(data: Omit<Incident, 'id' | 'timeline'> & R
 export async function updateIncidentStatus(
   id: string,
   status: IncidentStatus,
-  user: string
+  user: string,
+  reason?: string
 ): Promise<Incident | undefined> {
   try {
-    const incident = await apiPost<Incident>(`/incidents/${id}/status`, { status, user });
+    const incident = await apiPost<Incident>(`/incidents/${id}/status`, { status, user, reason });
     notifyListeners();
     return incident;
   } catch {

@@ -11,6 +11,7 @@ UserRoleEnum = Enum(
     "platform_admin",
     "admin",
     "inventory",
+    "inventory_supervisor",
     "claims",
     "claims_supervisor",
     "dispatcher",

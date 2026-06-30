@@ -31,6 +31,10 @@ class B2FieldClient:
     def _hash(self) -> str:
         return settings.b2field_session_hash
 
+    def _fallback_locations(self) -> list[dict]:
+        """Never emit synthetic tracker positions outside development."""
+        return self._stub_locations() if settings.is_development else []
+
     async def get_tracker_locations(
         self,
         tracker_map: Optional[dict[str, str]] = None,
@@ -44,12 +48,12 @@ class B2FieldClient:
 
         Two-step: tracker/list (FSM) for IDs, then tracker/get_states
         (standard Navixy) for real-time GPS coordinates.
-        Falls back to stub data if the API is unavailable.
+        Development may use stub data; production returns no synthetic positions.
         """
         hash_token = self._hash()
         if not hash_token:
-            logger.warning("B2Field session hash not configured — using stub locations")
-            return self._stub_locations()
+            logger.warning("B2Field session hash not configured — no live locations available")
+            return self._fallback_locations()
 
         try:
             async with httpx.AsyncClient(timeout=10) as client:
@@ -64,11 +68,11 @@ class B2FieldClient:
             if not list_data.get("success"):
                 desc = list_data.get("status", {}).get("description", "unknown error")
                 logger.warning(f"B2Field tracker/list failed: {desc}")
-                return self._stub_locations()
+                return self._fallback_locations()
 
             trackers = list_data.get("list", [])
             if not trackers:
-                return self._stub_locations()
+                return self._fallback_locations()
 
             # Build tracker_id → display label:
             # Use DB-supplied tracker_map (MARS-XX names) when available,
@@ -83,7 +87,7 @@ class B2FieldClient:
 
             # Step 2: get real-time GPS states from standard Navixy endpoint
             import json as _json
-            navixy_base = "https://api.navixy.com/v2"
+            navixy_base = self.base_url.removesuffix("/fsm")
             try:
                 async with httpx.AsyncClient(timeout=10) as client:
                     states_resp = await client.get(
@@ -100,16 +104,20 @@ class B2FieldClient:
                     states_resp.raise_for_status()
                     states_data = states_resp.json()
             except Exception as e:
-                logger.warning(f"B2Field get_states failed: {e} — using metadata only")
+                logger.warning(f"B2Field get_states failed: {e}")
                 states_data = {"success": False}
 
-            states = states_data.get("states", {}) if states_data.get("success") else {}
+            if not states_data.get("success"):
+                return self._fallback_locations()
+            states = states_data.get("states", {})
 
             result = []
             for tracker_id in tracker_ids:
                 state = states.get(tracker_id, {})
                 gps = state.get("gps", {})
                 loc = gps.get("location", {})
+                if not isinstance(loc.get("lat"), (int, float)) or not isinstance(loc.get("lng"), (int, float)):
+                    continue
                 result.append({
                     "tracker_id": tracker_id,
                     "call_sign": _display_name(tracker_id),
@@ -123,8 +131,8 @@ class B2FieldClient:
             return result
 
         except Exception as e:
-            logger.error(f"B2Field request failed: {e} — falling back to stub")
-            return self._stub_locations()
+            logger.error(f"B2Field request failed: {e}")
+            return self._fallback_locations()
 
     async def get_tracker_history(
         self,

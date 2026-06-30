@@ -427,6 +427,8 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
         incidentId={dispatchingIncidentId || ''}
         incidentType={dispatchingIncident?.type || ''}
         incidentLocation={dispatchingIncident?.location.address || ''}
+        incidentLat={dispatchingIncident?.location?.lat ?? undefined}
+        incidentLng={dispatchingIncident?.location?.lng ?? undefined}
         open={dispatchingIncidentId !== null}
         onClose={() => setDispatchingIncidentId(null)}
         onAssign={(ambulanceId, crew) => {
@@ -458,6 +460,12 @@ export function DispatcherDashboard({ onNavigate }: DispatcherDashboardProps) {
               medicalAidMembership: formData.medicalAidMembership,
               policeRequired: formData.policeRequired,
               fireRequired: formData.fireRequired,
+              preauthRequired: formData.preauthRequired,
+              preauthCode: formData.preauthCode,
+              isMci: formData.isMci,
+              mciEstimatedCount: formData.mciEstimatedCount,
+              mciTriageCategories: formData.mciTriageCategories,
+              patients: formData.patients,
             } as any);
             addIncident(created);
             setShowNewIncident(false);

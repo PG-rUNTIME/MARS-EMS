@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import RequireAny, RequireDispatcher, RequireDriver
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.database import get_db
 from app.models.ambulance import Ambulance
 from app.models.assignment import Assignment
@@ -20,6 +20,7 @@ from app.models.hospital import Hospital
 from app.models.medical_aid_provider import MedicalAidProvider
 from app.integrations.sms_gateway import sms_gateway
 from app.services.escalation_service import escalate_incident
+from app.services.claims_webhook_service import enqueue_ticket_event, sync_local_claims
 from app.schemas.common import SuccessResponse
 from app.schemas.incident import (
     AttachPCRRequest,
@@ -68,6 +69,71 @@ async def _resolve_medical_aid_name(db: AsyncSession, provider_id: Optional[str]
         return None
     provider = await db.get(MedicalAidProvider, provider_id)
     return provider.name if provider else None
+
+
+async def _add_intake_patients(db: AsyncSession, incident: Incident, patients: Optional[list[dict]]) -> None:
+    """Persist intake patients 2+, keeping patient 1 in the incident compatibility fields."""
+    for number, raw in enumerate((patients or [])[1:], start=2):
+        payment_method = raw.get("paymentMethod") or incident.payment_method
+        if payment_method not in (None, "cash", "medical_aid"):
+            raise ValidationError("Only cash and medical_aid payment methods are supported")
+        age = raw.get("age")
+        try:
+            age = int(age) if age not in (None, "") else None
+        except (TypeError, ValueError):
+            age = None
+        db.add(IncidentPatient(
+            incident_id=incident.id,
+            patient_number=number,
+            name=raw.get("name"),
+            age=age,
+            gender=raw.get("gender"),
+            consciousness=raw.get("consciousness"),
+            condition_summary=raw.get("conditionSummary"),
+            vitals_notes=raw.get("vitalsNotes"),
+            payment_method=payment_method,
+            medical_aid_provider_id=raw.get("medicalAidProviderId") or incident.medical_aid_provider_id,
+            medical_aid_membership=raw.get("medicalAidMembership"),
+        ))
+
+
+async def _close_incident(
+    db: AsyncSession,
+    incident: Incident,
+    outcome: str,
+    actor: str,
+    reason: Optional[str] = None,
+) -> bool:
+    """Apply terminal state, local claims and outbox event in the caller's transaction."""
+    if incident.status in ("completed", "cancelled") and incident.closed_at:
+        return False
+    if outcome == "cancelled" and not (reason or "").strip():
+        raise ValidationError("A cancellation reason is required")
+
+    now = datetime.now(timezone.utc)
+    incident.status = outcome
+    incident.closed_at = now
+    incident.closure_reason = reason.strip() if reason else None
+    incident.timeline = [
+        *(incident.timeline or []),
+        {"time": _now_time(), "event": f"Incident {outcome}", "user": actor},
+    ]
+
+    assignment_result = await db.execute(
+        select(Assignment).where(Assignment.incident_id == incident.id, Assignment.completed_at.is_(None))
+    )
+    for assignment in assignment_result.scalars().all():
+        assignment.completed_at = now
+
+    if incident.assigned_ambulance_id:
+        ambulance = await db.get(Ambulance, incident.assigned_ambulance_id)
+        if ambulance:
+            ambulance.status = "available"
+            ambulance.crew = []
+
+    await sync_local_claims(db, incident, outcome=outcome)
+    await enqueue_ticket_event(db, incident, "ticket.closed")
+    return True
 
 
 @router.get("", response_model=List[IncidentOut])
@@ -177,10 +243,20 @@ async def create_incident(
         medical_aid_membership=body.medicalAidMembership,
         police_required=body.policeRequired,
         fire_required=body.fireRequired,
+        preauth_required=body.preauthRequired,
+        preauth_code=body.preauthCode,
+        is_mci=body.isMci,
+        mci_estimated_count=body.mciEstimatedCount,
+        mci_triage_categories=body.mciTriageCategories,
         tenant_id=current_user.tenant_id,
         created_by=current_user.id,
     )
     db.add(incident)
+    await db.flush()
+    await _add_intake_patients(db, incident, body.patients)
+    await db.flush()
+    await sync_local_claims(db, incident, outcome=incident.status if incident.status in ("completed", "cancelled") else None)
+    await enqueue_ticket_event(db, incident, "ticket.raised")
     await db.commit()
     await db.refresh(incident)
     medical_aid_name = await _resolve_medical_aid_name(db, body.medicalAidProviderId)
@@ -199,19 +275,19 @@ async def update_status(
     if not inc:
         raise NotFoundError("Incident")
 
-    inc.status = body.status
-    inc.timeline = [
-        *(inc.timeline or []),
-        {"time": _now_time(), "event": f"Status changed to {body.status}", "user": body.user},
-    ]
-
-    # When incident reaches a terminal state, release the ambulance
-    if body.status in ("completed", "cancelled") and inc.assigned_ambulance_id:
-        amb_result = await db.execute(select(Ambulance).where(Ambulance.id == inc.assigned_ambulance_id))
-        amb = amb_result.scalar_one_or_none()
-        if amb:
-            amb.status = "available"
-            amb.crew = []
+    valid_statuses = {"incoming", "dispatched", "en_route", "on_scene", "transporting", "at_hospital", "completed", "cancelled"}
+    if body.status not in valid_statuses:
+        raise ValidationError(f"Invalid incident status: {body.status}")
+    if body.status in ("completed", "cancelled"):
+        await _close_incident(db, inc, body.status, body.user, body.reason)
+    else:
+        if inc.status in ("completed", "cancelled"):
+            raise ConflictError("A closed incident cannot return to an active status")
+        inc.status = body.status
+        inc.timeline = [
+            *(inc.timeline or []),
+            {"time": _now_time(), "event": f"Status changed to {body.status}", "user": body.user},
+        ]
 
     await db.commit()
     await db.refresh(inc)
@@ -232,20 +308,11 @@ async def attach_pcr(
 
     pcr_data = body.model_dump(exclude_none=True)
     inc.patient_care_report = pcr_data
-    inc.status = "completed"
     inc.timeline = [
         *(inc.timeline or []),
         {"time": _now_time(), "event": "Patient care report submitted", "user": current_user.name},
-        {"time": _now_time(), "event": "Incident completed", "user": "System"},
     ]
-
-    # Release ambulance back to available
-    if inc.assigned_ambulance_id:
-        amb_result = await db.execute(select(Ambulance).where(Ambulance.id == inc.assigned_ambulance_id))
-        amb = amb_result.scalar_one_or_none()
-        if amb:
-            amb.status = "available"
-            amb.crew = []
+    await _close_incident(db, inc, "completed", "System")
 
     await db.commit()
     return SuccessResponse(success=True)
@@ -512,8 +579,17 @@ async def add_patient(
 ):
     """Add a patient sub-record to a multi-casualty incident."""
     inc_result = await db.execute(select(Incident).where(Incident.id == incident_id))
-    if not inc_result.scalar_one_or_none():
+    incident = inc_result.scalar_one_or_none()
+    if not incident:
         raise NotFoundError("Incident")
+    if body.patientNumber < 2:
+        raise ValidationError("Additional patients must use patientNumber 2 or greater")
+    duplicate = (await db.execute(select(IncidentPatient).where(
+        IncidentPatient.incident_id == incident_id,
+        IncidentPatient.patient_number == body.patientNumber,
+    ))).scalar_one_or_none()
+    if duplicate:
+        raise ConflictError(f"Patient number {body.patientNumber} already exists")
 
     patient = IncidentPatient(
         incident_id=incident_id,
@@ -529,6 +605,8 @@ async def add_patient(
         medical_aid_membership=body.medicalAidMembership,
     )
     db.add(patient)
+    await db.flush()
+    await sync_local_claims(db, incident, outcome=incident.status if incident.status in ("completed", "cancelled") else None)
     await db.commit()
     await db.refresh(patient)
     return PatientRecordOut.from_orm(patient)
@@ -572,6 +650,9 @@ async def update_patient(
     if body.medicalAidMembership is not None:
         patient.medical_aid_membership = body.medicalAidMembership
 
+    incident = await db.get(Incident, incident_id)
+    if incident:
+        await sync_local_claims(db, incident, outcome=incident.status if incident.status in ("completed", "cancelled") else None)
     await db.commit()
     await db.refresh(patient)
     return PatientRecordOut.from_orm(patient)
@@ -627,6 +708,11 @@ async def create_transfer(
         medical_aid_membership=body.medicalAidMembership,
         police_required=body.policeRequired,
         fire_required=body.fireRequired,
+        preauth_required=body.preauthRequired,
+        preauth_code=body.preauthCode,
+        is_mci=body.isMci,
+        mci_estimated_count=body.mciEstimatedCount,
+        mci_triage_categories=body.mciTriageCategories,
         transfer_from_hospital_id=body.transferFromHospitalId,
         transfer_to_hospital_id=body.transferToHospitalId,
         transfer_type=body.transferType,
@@ -637,6 +723,11 @@ async def create_transfer(
         created_by=current_user.id,
     )
     db.add(incident)
+    await db.flush()
+    await _add_intake_patients(db, incident, body.patients)
+    await db.flush()
+    await sync_local_claims(db, incident)
+    await enqueue_ticket_event(db, incident, "ticket.raised")
     await db.commit()
     await db.refresh(incident)
 
@@ -656,3 +747,23 @@ async def create_transfer(
     out.transferFromHospital = from_hospital_name
     out.transferToHospital = to_hospital_name
     return out
+
+
+@router.post("/{incident_id}/verify-membership")
+async def verify_membership(
+    incident_id: str,
+    current_user=RequireDispatcher,
+    db: AsyncSession = Depends(get_db),
+):
+    """Verify a Health263 membership number for the patient on this incident."""
+    result = await db.execute(select(Incident).where(Incident.id == incident_id))
+    inc = result.scalar_one_or_none()
+    if not inc:
+        raise NotFoundError("Incident")
+
+    membership = inc.medical_aid_membership
+    if not membership:
+        return {"verified": False, "error": "No membership number on this incident"}
+
+    from app.integrations.health263 import health263_client
+    return await health263_client.verify_membership(membership)

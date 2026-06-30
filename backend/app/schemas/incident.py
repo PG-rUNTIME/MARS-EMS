@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel
 
@@ -48,6 +48,13 @@ class IncidentOut(BaseModel):
     # Escalation flags
     policeRequired: bool = False
     fireRequired: bool = False
+    # Pre-authorization
+    preauthRequired: bool = False
+    preauthCode: Optional[str] = None
+    # Multiple Casualty Incident
+    isMci: bool = False
+    mciEstimatedCount: Optional[int] = None
+    mciTriageCategories: Optional[List[str]] = None
     # Category (emergency | transfer)
     incidentCategory: str = "emergency"
     # Transfer fields (resolved names, not IDs)
@@ -57,6 +64,8 @@ class IncidentOut(BaseModel):
     bookingDatetime: Optional[str] = None
     bookingConfirmed: bool = False
     bookingConfirmedBy: Optional[str] = None
+    closedAt: Optional[str] = None
+    closureReason: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -99,6 +108,11 @@ class IncidentOut(BaseModel):
             callerAnonymous=getattr(inc, "caller_anonymous", False) or False,
             policeRequired=getattr(inc, "police_required", False) or False,
             fireRequired=getattr(inc, "fire_required", False) or False,
+            preauthRequired=getattr(inc, "preauth_required", False) or False,
+            preauthCode=getattr(inc, "preauth_code", None),
+            isMci=getattr(inc, "is_mci", False) or False,
+            mciEstimatedCount=getattr(inc, "mci_estimated_count", None),
+            mciTriageCategories=getattr(inc, "mci_triage_categories", None),
             incidentCategory=getattr(inc, "incident_category", None) or "emergency",
             transferType=getattr(inc, "transfer_type", None),
             bookingDatetime=(
@@ -108,6 +122,8 @@ class IncidentOut(BaseModel):
             ),
             bookingConfirmed=getattr(inc, "booking_confirmed", False) or False,
             bookingConfirmedBy=getattr(inc, "booking_confirmed_by", None),
+            closedAt=(inc.closed_at.isoformat() if getattr(inc, "closed_at", None) else None),
+            closureReason=getattr(inc, "closure_reason", None),
         )
 
 
@@ -121,16 +137,25 @@ class CreateIncidentRequest(BaseModel):
     caller: Optional[Dict[str, str]] = None  # {name, phone}
     callerAnonymous: bool = False
     callerPhoneUnavailableReason: Optional[str] = None
-    paymentMethod: Optional[str] = None       # medical_aid | cash | subscription
+    paymentMethod: Optional[Literal["medical_aid", "cash"]] = None
     medicalAidProviderId: Optional[str] = None
     medicalAidMembership: Optional[str] = None
     policeRequired: bool = False
     fireRequired: bool = False
+    preauthRequired: bool = False
+    preauthCode: Optional[str] = None
+    isMci: bool = False
+    mciEstimatedCount: Optional[int] = None
+    mciTriageCategories: Optional[List[str]] = None
+    # Full intake list. Entry 1 remains denormalized in patientInfo for compatibility;
+    # entries 2+ are persisted as incident_patients.
+    patients: Optional[List[Dict[str, Any]]] = None
 
 
 class UpdateStatusRequest(BaseModel):
     status: str
     user: str  # display name of person making the change
+    reason: Optional[str] = None
 
 
 class HandoverRequest(BaseModel):
@@ -161,7 +186,7 @@ class PatientRecordIn(BaseModel):
     consciousness: Optional[str] = None
     conditionSummary: Optional[str] = None
     vitalsNotes: Optional[str] = None
-    paymentMethod: Optional[str] = None
+    paymentMethod: Optional[Literal["medical_aid", "cash"]] = None
     medicalAidProviderId: Optional[str] = None
     medicalAidMembership: Optional[str] = None
 

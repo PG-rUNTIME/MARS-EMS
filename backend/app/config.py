@@ -58,6 +58,14 @@ class Settings(BaseSettings):
     b2field_login: str = ""
     b2field_password: str = ""
 
+    # Outbound claims lifecycle webhook
+    claims_webhook_enabled: bool = False
+    claims_webhook_url: str = ""
+    claims_webhook_secret: str = ""
+    claims_webhook_timeout_seconds: float = 10.0
+    claims_webhook_max_attempts: int = 10
+    claims_webhook_poll_seconds: int = 5
+
     # Infobip SMS
     infobip_api_key: str = ""       # Infobip API key (from portal)
     infobip_base_url: str = ""      # e.g. xxxxx.api.infobip.com (account-specific)
@@ -71,6 +79,20 @@ class Settings(BaseSettings):
     # Auto-escalation rules
     escalation_critical_delay_minutes: int = 5   # Critical + no dispatch after N min → escalate
     escalation_high_delay_minutes: int = 10       # High priority + no dispatch after N min → escalate
+
+    # Health263 medical aid API
+    health263_base_url: str = "https://iams.peek.health263.co.zw"
+    health263_basic_auth: str = ""  # Base64 Basic auth header value
+    health263_username: str = ""
+    health263_password: str = ""
+    health263_auth_key: str = ""
+
+    # Anthropic Claude API (for AI insights + Claude vision OCR)
+    anthropic_api_key: str = ""
+
+    # Email alerts (inventory)
+    alert_email_from: str = "alerts@mars-ems.co.zw"
+    alert_email_recipients: str = ""  # comma-separated
 
     @property
     def cors_origins_list(self) -> List[str]:

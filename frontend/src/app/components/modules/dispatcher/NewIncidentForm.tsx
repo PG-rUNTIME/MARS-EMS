@@ -104,6 +104,8 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
     medicalAidProviderId: '',
     medicalAidMembership: '',
     subscriptionNote: '',
+    preauthRequired: false,
+    preauthCode: '',
 
     // Medical Information from Caller
     chiefComplaint: '',
@@ -121,6 +123,11 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
   const [patientCount, setPatientCount] = useState(1);
   const [patients, setPatients] = useState<PatientForm[]>([defaultPatient()]);
   const [expandedPatient, setExpandedPatient] = useState<number | null>(0);
+
+  // Multiple Casualty Incident (MCI)
+  const [isMci, setIsMci] = useState(false);
+  const [mciCount, setMciCount] = useState('');
+  const [mciTriage, setMciTriage] = useState<string[]>([]);
 
   const updatePatient = (index: number, field: keyof PatientForm, value: string) => {
     setPatients((prev) => prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)));
@@ -220,6 +227,11 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
       medicalAidMembership: formData.medicalAidMembership || undefined,
       policeRequired: formData.policeRequired,
       fireRequired: formData.fireRequired,
+      preauthRequired: formData.preauthRequired,
+      preauthCode: formData.preauthCode || undefined,
+      isMci,
+      mciEstimatedCount: isMci && mciCount ? parseInt(mciCount) : undefined,
+      mciTriageCategories: isMci && mciTriage.length ? mciTriage : undefined,
       destinationHospitalId: formData.destinationHospitalId || undefined,
       destinationHospitalName: destinationHospital?.name,
       // Multi-patient list (submitted separately after incident creation if count > 1)
@@ -247,6 +259,7 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
       policeRequired: false, fireRequired: false,
       address: '', landmark: '', coordinates: '', destinationHospitalId: '',
       paymentMethod: '', medicalAidProviderId: '', medicalAidMembership: '', subscriptionNote: '',
+      preauthRequired: false, preauthCode: '',
       chiefComplaint: '', consciousness: '', breathing: '',
       medicalHistory: '', allergies: '', medications: '',
       additionalNotes: '',
@@ -255,6 +268,9 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
     setPatients([defaultPatient()]);
     setExpandedPatient(0);
     setFormErrors({});
+    setIsMci(false);
+    setMciCount('');
+    setMciTriage([]);
   };
 
   const providerName = (id: string) => medicalAidProviders.find((p) => p.id === id)?.name ?? '';
@@ -569,6 +585,34 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                       placeholder="e.g., 123456789"
                     />
                   </div>
+                  {/* Pre-Authorization */}
+                  <div className="md:col-span-2 flex items-start gap-4">
+                    <div className="flex items-center gap-2 mt-1">
+                      <input
+                        type="checkbox"
+                        id="preauthRequired"
+                        title="Pre-authorization required"
+                        checked={formData.preauthRequired}
+                        onChange={(e) => set('preauthRequired', e.target.checked)}
+                        className="rounded border-gray-300"
+                      />
+                      <Label htmlFor="preauthRequired" className="cursor-pointer font-normal">
+                        Pre-authorization required
+                      </Label>
+                    </div>
+                    {formData.preauthRequired && (
+                      <div className="flex-1">
+                        <Label htmlFor="preauthCode">Pre-auth Code</Label>
+                        <Input
+                          id="preauthCode"
+                          value={formData.preauthCode}
+                          onChange={(e) => set('preauthCode', e.target.value)}
+                          placeholder="Enter pre-authorization code"
+                          className="mt-1"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
 
@@ -601,7 +645,21 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
                 <User className="h-5 w-5 text-purple-600" />
                 Patient Information
               </h3>
+              {/* MCI toggle */}
               <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="isMci"
+                  title="Multiple Casualty Incident"
+                  checked={isMci}
+                  onChange={(e) => { setIsMci(e.target.checked); setMciCount(''); setMciTriage([]); }}
+                  className="rounded border-gray-300"
+                />
+                <Label htmlFor="isMci" className="cursor-pointer text-sm font-medium text-purple-800">
+                  Multiple Casualty (MCI)
+                </Label>
+              </div>
+              <div className={`flex items-center gap-2 ${isMci ? 'hidden' : ''}`}>
                 <Label className="text-sm font-medium">Number of patients:</Label>
                 <div className="flex items-center gap-1">
                   <Button
@@ -628,7 +686,49 @@ export function NewIncidentForm({ open, onClose, onSubmit }: NewIncidentFormProp
               </div>
             </div>
 
-            <div className="space-y-3">
+            {/* MCI fields — shown instead of individual patient entries */}
+            {isMci && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <div>
+                  <Label htmlFor="mciCount">Estimated Casualty Count (optional)</Label>
+                  <Input
+                    id="mciCount"
+                    type="number"
+                    min="2"
+                    value={mciCount}
+                    onChange={(e) => setMciCount(e.target.value)}
+                    placeholder="e.g. 12"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <Label className="mb-1 block">Triage Categories Present</Label>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {(['Red', 'Yellow', 'Green', 'Black'] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setMciTriage((prev) =>
+                          prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+                        )}
+                        className={`px-3 py-1 rounded-full text-sm font-medium border transition-colors ${
+                          mciTriage.includes(cat)
+                            ? cat === 'Red' ? 'bg-red-600 text-white border-red-600'
+                            : cat === 'Yellow' ? 'bg-yellow-400 text-gray-900 border-yellow-400'
+                            : cat === 'Green' ? 'bg-green-600 text-white border-green-600'
+                            : 'bg-gray-800 text-white border-gray-800'
+                            : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className={`space-y-3 ${isMci ? 'hidden' : ''}`}>
               {patients.map((patient, idx) => (
                 <div key={idx} className="border border-purple-200 rounded-md overflow-hidden">
                   <button

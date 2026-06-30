@@ -43,7 +43,7 @@ interface AppStateContextType {
   incidents: Incident[];
   dispatchIncident: (incidentId: string, ambulanceId: string, crew: string[], dispatcherName: string) => void;
   addIncident: (incident: Incident) => void;
-  updateIncidentStatus: (incidentId: string, status: Incident['status'], user: string) => void;
+  updateIncidentStatus: (incidentId: string, status: Incident['status'], user: string, reason?: string) => void;
 
   // Driver's active dispatch
   activeDispatch: Incident | null;
@@ -130,7 +130,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const updateIncidentStatus = useCallback(
-    (incidentId: string, status: Incident['status'], user: string) => {
+    (incidentId: string, status: Incident['status'], user: string, reason?: string) => {
       // Optimistic update
       setIncidents((prev) =>
         prev.map((inc) =>
@@ -139,7 +139,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       );
 
       // Real API call — sync timeline from server response
-      apiUpdateIncidentStatus(incidentId, status, user).then((updated) => {
+      apiUpdateIncidentStatus(incidentId, status, user, reason).then((updated) => {
         if (updated) {
           setIncidents((prev) => prev.map((inc) => (inc.id === incidentId ? updated : inc)));
         }

@@ -96,6 +96,15 @@ USERS = [
         "tenant_id": "MARS-001",
         "tenant_name": "MARS EMS Zimbabwe",
     },
+    {
+        "id": "00000000-0000-0000-0000-000000000008",
+        "email": "nyasha.zvizhinji@mars.co.zw",
+        "password": "demo1234",
+        "name": "Nyasha Zvizhinji",
+        "role": "inventory_supervisor",
+        "tenant_id": "MARS-001",
+        "tenant_name": "MARS EMS Zimbabwe",
+    },
 ]
 
 # ─── Ambulances (match frontend mockData.ts) ─────────────────────────────────

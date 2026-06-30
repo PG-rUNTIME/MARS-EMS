@@ -9,15 +9,21 @@ import { Toaster } from '@/app/components/ui/sonner';
 
 // Lazy-loaded modules — reduces initial bundle size
 const Dashboard = lazy(() => import('@/app/components/modules/Dashboard').then(m => ({ default: m.Dashboard })));
-const InventoryDashboard = lazy(() => import('@/app/components/modules/InventoryDashboard').then(m => ({ default: m.InventoryDashboard })));
+const InventoryHubDashboard = lazy(() => import('@/app/components/modules/InventoryHubDashboard').then(m => ({ default: m.InventoryHubDashboard })));
 const Dispatch = lazy(() => import('@/app/components/modules/Dispatch').then(m => ({ default: m.Dispatch })));
-const Inventory = lazy(() => import('@/app/components/modules/Inventory').then(m => ({ default: m.Inventory })));
+const Warehouse = lazy(() => import('@/app/components/modules/Warehouse').then(m => ({ default: m.Warehouse })));
 const InventoryDispatch = lazy(() => import('@/app/components/modules/InventoryDispatch').then(m => ({ default: m.InventoryDispatch })));
-const InventoryReport = lazy(() => import('@/app/components/modules/InventoryReport').then(m => ({ default: m.InventoryReport })));
-const AmbulanceInventory = lazy(() => import('@/app/components/modules/AmbulanceInventory').then(m => ({ default: m.AmbulanceInventory })));
+const InventoryReport = lazy(() => import('@/app/components/modules/InventoryReportEnhanced').then(m => ({ default: m.InventoryReportEnhanced })));
+const AmbulanceInventory = lazy(() => import('@/app/components/modules/AmbulanceInventoryConnected').then(m => ({ default: m.AmbulanceInventoryConnected })));
+const BaseInventory = lazy(() => import('@/app/components/modules/BaseInventory').then(m => ({ default: m.BaseInventory })));
+const JumpBagInventory = lazy(() => import('@/app/components/modules/JumpBagInventory').then(m => ({ default: m.JumpBagInventory })));
+const InventoryApprovals = lazy(() => import('@/app/components/modules/InventoryApprovals').then(m => ({ default: m.InventoryApprovals })));
+const InventoryPurchaseRequests = lazy(() => import('@/app/components/modules/InventoryPurchaseRequests').then(m => ({ default: m.InventoryPurchaseRequests })));
+const InventorySupervisorDecisions = lazy(() => import('@/app/components/modules/InventorySupervisorDecisions').then(m => ({ default: m.InventorySupervisorDecisions })));
 const Claims = lazy(() => import('@/app/components/modules/Claims').then(m => ({ default: m.Claims })));
 const Documents = lazy(() => import('@/app/components/modules/Documents').then(m => ({ default: m.Documents })));
 const Digitization = lazy(() => import('@/app/components/modules/Digitization').then(m => ({ default: m.Digitization })));
+const AIInsights = lazy(() => import('@/app/components/modules/AIInsights').then(m => ({ default: m.AIInsights })));
 const Users = lazy(() => import('@/app/components/modules/Users').then(m => ({ default: m.Users })));
 const Settings = lazy(() => import('@/app/components/modules/Settings').then(m => ({ default: m.Settings })));
 const AuditLogs = lazy(() => import('@/app/components/modules/AuditLogs').then(m => ({ default: m.AuditLogs })));
@@ -70,7 +76,8 @@ function RoleHome() {
   const homeRoutes: Record<string, string> = {
     platform_admin: '/platform-dashboard',
     admin: '/dashboard',
-    inventory: '/dashboard',
+    inventory: '/warehouse',
+    inventory_supervisor: '/inventory-approvals',
     claims: '/claims',
     claims_supervisor: '/claims',
     dispatcher: '/dispatch-dashboard',
@@ -107,7 +114,7 @@ function AppRoutes() {
       <Route path="/" element={<AuthGuard><AppShell /></AuthGuard>}>
         <Route index element={<RoleHome />} />
 
-        {/* Shared dashboard (admin + inventory role gets InventoryDashboard) */}
+        {/* Shared dashboard */}
         <Route path="dashboard" element={
           <ProtectedRoute module="dashboard">
             <Suspense fallback={<LoadingFallback />}>
@@ -125,15 +132,24 @@ function AppRoutes() {
         <Route path="ambulance-management" element={<ProtectedRoute module="ambulance-management"><Suspense fallback={<LoadingFallback />}><AmbulanceManagement /></Suspense></ProtectedRoute>} />
 
         {/* Inventory */}
-        <Route path="inventory" element={<ProtectedRoute module="inventory"><Suspense fallback={<LoadingFallback />}><Inventory onGenerateReport={() => {}} /></Suspense></ProtectedRoute>} />
+        <Route path="warehouse" element={<ProtectedRoute module="warehouse"><Suspense fallback={<LoadingFallback />}><Warehouse /></Suspense></ProtectedRoute>} />
+        <Route path="inventory" element={<Navigate to="/warehouse" replace />} />
         <Route path="inventory-dispatch" element={<ProtectedRoute module="inventory-dispatch"><Suspense fallback={<LoadingFallback />}><InventoryDispatch /></Suspense></ProtectedRoute>} />
         <Route path="inventory-report" element={<ProtectedRoute module="inventory-report"><Suspense fallback={<LoadingFallback />}><InventoryReport /></Suspense></ProtectedRoute>} />
         <Route path="ambulance-inventory" element={<ProtectedRoute module="ambulance-inventory"><Suspense fallback={<LoadingFallback />}><AmbulanceInventory /></Suspense></ProtectedRoute>} />
+        <Route path="base-inventory" element={<ProtectedRoute module="base-inventory"><Suspense fallback={<LoadingFallback />}><BaseInventory /></Suspense></ProtectedRoute>} />
+        <Route path="jump-bag-inventory" element={<ProtectedRoute module="jump-bag-inventory"><Suspense fallback={<LoadingFallback />}><JumpBagInventory /></Suspense></ProtectedRoute>} />
+        <Route path="inventory-approvals" element={<ProtectedRoute module="inventory-approvals"><Suspense fallback={<LoadingFallback />}><InventoryApprovals /></Suspense></ProtectedRoute>} />
+        <Route path="inventory-supervisor-decisions" element={<ProtectedRoute module="inventory-supervisor-decisions"><Suspense fallback={<LoadingFallback />}><InventorySupervisorDecisions /></Suspense></ProtectedRoute>} />
+        <Route path="inventory-purchase-requests" element={<ProtectedRoute module="inventory-purchase-requests"><Suspense fallback={<LoadingFallback />}><InventoryPurchaseRequests /></Suspense></ProtectedRoute>} />
 
         {/* Claims */}
         <Route path="claims" element={<ProtectedRoute module="claims"><Suspense fallback={<LoadingFallback />}><Claims /></Suspense></ProtectedRoute>} />
-        <Route path="documents" element={<ProtectedRoute module="documents"><Suspense fallback={<LoadingFallback />}><Documents uploadedDocuments={[]} /></Suspense></ProtectedRoute>} />
-        <Route path="digitization" element={<ProtectedRoute module="digitization"><Suspense fallback={<LoadingFallback />}><Digitization onDocumentUploaded={() => {}} /></Suspense></ProtectedRoute>} />
+        <Route path="documents" element={<ProtectedRoute module="documents"><Suspense fallback={<LoadingFallback />}><Documents /></Suspense></ProtectedRoute>} />
+        <Route path="digitization" element={<ProtectedRoute module="digitization"><Suspense fallback={<LoadingFallback />}><Digitization /></Suspense></ProtectedRoute>} />
+
+        {/* AI Insights */}
+        <Route path="insights" element={<ProtectedRoute module="insights"><Suspense fallback={<LoadingFallback />}><AIInsights /></Suspense></ProtectedRoute>} />
 
         {/* Dispatcher */}
         <Route path="dispatch-dashboard" element={<ProtectedRoute module="dispatch-dashboard"><Suspense fallback={<LoadingFallback />}><DispatcherDashboard /></Suspense></ProtectedRoute>} />
@@ -162,11 +178,11 @@ function AppRoutes() {
 
 function RoleDashboard() {
   const { currentUser } = useRole();
-  if (currentUser?.role === 'inventory') return <InventoryDashboard />;
+  if (currentUser?.role === 'inventory' || currentUser?.role === 'inventory_supervisor') {
+    return <InventoryHubDashboard />;
+  }
   return <Dashboard />;
 }
-
-// NOTE: role names use underscore (platform_admin, claims_supervisor) to match DB enum.
 
 function App() {
   return (

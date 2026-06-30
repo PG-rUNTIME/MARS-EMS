@@ -96,7 +96,7 @@ export function DriverDashboard({
     }
   };
 
-  const handleStatusUpdate = (newStatus: IncidentStatus) => {
+  const handleStatusUpdate = (newStatus: IncidentStatus, reason?: string) => {
     if (currentIncident) {
       setCurrentIncident({
         ...currentIncident,
@@ -105,7 +105,7 @@ export function DriverDashboard({
           ...currentIncident.timeline,
           { 
             time: new Date().toLocaleTimeString(), 
-            event: `Status updated to ${newStatus.replace('_', ' ')}`, 
+            event: `Status updated to ${newStatus.replace('_', ' ')}${reason ? `: ${reason}` : ''}`,
             user: driverName 
           }
         ]

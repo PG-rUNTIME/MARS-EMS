@@ -36,6 +36,11 @@ import app.models.escalation    # noqa: F401
 import app.models.hospital      # noqa: F401
 import app.models.incident_patient  # noqa: F401
 import app.models.medical_aid_provider  # noqa: F401
+import app.models.claim  # noqa: F401
+import app.models.webhook_outbox  # noqa: F401
+import app.models.document  # noqa: F401
+import app.models.inventory_item  # noqa: F401
+import app.models.inventory_event  # noqa: F401
 
 
 def split_sql(sql: str) -> list[str]:

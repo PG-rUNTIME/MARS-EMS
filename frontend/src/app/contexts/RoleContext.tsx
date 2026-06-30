@@ -2,7 +2,15 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { login as authLogin, logout as authLogout, getStoredSession } from '@/app/services/auth';
 
 // Role names match the DB enum exactly (underscore, not hyphen)
-export type UserRole = 'platform_admin' | 'admin' | 'inventory' | 'claims' | 'claims_supervisor' | 'dispatcher' | 'driver';
+export type UserRole =
+  | 'platform_admin'
+  | 'admin'
+  | 'inventory'
+  | 'inventory_supervisor'
+  | 'claims'
+  | 'claims_supervisor'
+  | 'dispatcher'
+  | 'driver';
 
 export interface User {
   id: string;
@@ -41,13 +49,27 @@ export const PERMISSIONS: Record<UserRole, string[]> = {
     'crew-management',
     'bases',
     'ambulance-management',
+    'documents',
+    'digitization',
+    'insights',
   ],
   inventory: [
     'dashboard',
-    'inventory',
+    'warehouse',
     'inventory-dispatch',
+    'inventory-purchase-requests',
     'inventory-report',
     'ambulance-inventory',
+    'base-inventory',
+    'jump-bag-inventory',
+  ],
+  inventory_supervisor: [
+    'dashboard',
+    'inventory-approvals',
+    'inventory-supervisor-decisions',
+    'inventory-purchase-requests',
+    'inventory-report',
+    'insights',
   ],
   claims: [
     'claims',
@@ -57,6 +79,7 @@ export const PERMISSIONS: Record<UserRole, string[]> = {
   claims_supervisor: [
     'claims',
     'audit',
+    'insights',
   ],
   dispatcher: [
     'dispatch-dashboard',
@@ -64,6 +87,8 @@ export const PERMISSIONS: Record<UserRole, string[]> = {
     'map-view',
     'events',
     'transfer-requests',
+    'documents',
+    'insights',
   ],
   driver: [
     'assigned-incidents',

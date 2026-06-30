@@ -1,10 +1,50 @@
-// Claims service — mock implementation
-// Replace mock logic with apiGet/apiPost/apiPut calls when backend is ready.
+// Claims service — real API implementation
+import { apiGet, apiPost, apiPut } from './api';
 
-import type { Claim, ClaimStatus } from '@/app/utils/mockData';
-import { claims as mockClaims } from '@/app/utils/mockData';
+export type ClaimStatus = 'draft' | 'submitted' | 'pending' | 'approved' | 'paid' | 'disputed' | 'rejected' | 'cancelled';
 
-let claimsStore = [...mockClaims];
+export interface Claim {
+  id: string;
+  incidentId?: string;
+  patientNumber: number;
+  patientName?: string;
+  provider: string;
+  membershipNumber?: string;
+  amount?: number;
+  currency: string;
+  status: ClaimStatus;
+  submittedDate?: string;
+  submittedBy?: string;
+  externalRef?: string;
+  preauthCode?: string;
+  notes?: string;
+  documents: string[];
+  auditLog: Array<{ time: string; action: string; user: string; notes?: string }>;
+  tenantId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClaimStats {
+  total: number;
+  byStatus: Record<string, number>;
+  totalValue: number;
+  pendingValue: number;
+  thisWeek: number;
+}
+
+export interface CreateClaimData {
+  incidentId?: string;
+  patientNumber?: number;
+  patientName?: string;
+  provider?: string;
+  membershipNumber?: string;
+  amount?: number;
+  currency?: string;
+  preauthCode?: string;
+  notes?: string;
+  documents?: string[];
+}
 
 let listeners: Array<() => void> = [];
 
@@ -19,43 +59,49 @@ export function onClaimsChange(fn: () => void) {
   };
 }
 
-export async function getClaims(): Promise<Claim[]> {
-  return [...claimsStore];
+export async function getClaims(filters?: {
+  status?: ClaimStatus;
+  provider?: string;
+  incidentId?: string;
+  page?: number;
+  limit?: number;
+}): Promise<Claim[]> {
+  const params = new URLSearchParams();
+  if (filters?.status) params.set('status', filters.status);
+  if (filters?.provider) params.set('provider', filters.provider);
+  if (filters?.incidentId) params.set('incident_id', filters.incidentId);
+  if (filters?.page) params.set('page', String(filters.page));
+  if (filters?.limit) params.set('limit', String(filters.limit));
+  const qs = params.toString();
+  return apiGet<Claim[]>(`/claims${qs ? `?${qs}` : ''}`);
 }
 
 export async function getClaimById(id: string): Promise<Claim | undefined> {
-  return claimsStore.find((c) => c.id === id);
+  try {
+    return await apiGet<Claim>(`/claims/${id}`);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function getClaimsByIncident(incidentId: string): Promise<Claim[]> {
-  return claimsStore.filter((c) => c.incidentId === incidentId);
+  return getClaims({ incidentId });
 }
 
-export async function createClaim(data: Omit<Claim, 'id'>): Promise<Claim> {
-  const claim: Claim = {
-    ...data,
-    id: `CLM${String(claimsStore.length + 1).padStart(3, '0')}`,
-  };
-  claimsStore = [claim, ...claimsStore];
+export async function createClaim(data: CreateClaimData): Promise<Claim> {
+  const claim = await apiPost<Claim>('/claims', data);
   notifyListeners();
   return claim;
 }
 
-export async function updateClaimStatus(
-  id: string,
-  status: ClaimStatus,
-  notes?: string
-): Promise<Claim | undefined> {
-  const index = claimsStore.findIndex((c) => c.id === id);
-  if (index === -1) return undefined;
-
-  claimsStore[index] = {
-    ...claimsStore[index],
-    status,
-    notes: notes || claimsStore[index].notes,
-  };
-  notifyListeners();
-  return claimsStore[index];
+export async function updateClaimStatus(id: string, status: ClaimStatus, notes?: string): Promise<Claim | undefined> {
+  try {
+    const claim = await apiPut<Claim>(`/claims/${id}/status`, { status, notes });
+    notifyListeners();
+    return claim;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function approveClaim(id: string, notes?: string): Promise<Claim | undefined> {
@@ -66,17 +112,28 @@ export async function rejectClaim(id: string, notes?: string): Promise<Claim | u
   return updateClaimStatus(id, 'rejected', notes);
 }
 
-export async function reassignClaim(
-  id: string,
-  newOfficerId: string
-): Promise<Claim | undefined> {
-  const index = claimsStore.findIndex((c) => c.id === id);
-  if (index === -1) return undefined;
+export async function submitClaimToHealth263(id: string): Promise<Claim | undefined> {
+  try {
+    const claim = await apiPost<Claim>(`/claims/${id}/submit`, {});
+    notifyListeners();
+    return claim;
+  } catch {
+    return undefined;
+  }
+}
 
-  claimsStore[index] = {
-    ...claimsStore[index],
-    submittedBy: newOfficerId,
-  };
-  notifyListeners();
-  return claimsStore[index];
+export async function checkClaimStatus(id: string): Promise<{ status: string; message?: string; externalRef?: string } | undefined> {
+  try {
+    return await apiGet(`/claims/${id}/status-check`);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function getClaimStats(): Promise<ClaimStats> {
+  return apiGet<ClaimStats>('/claims/stats');
+}
+
+export async function reassignClaim(id: string, _newOfficerId: string): Promise<Claim | undefined> {
+  return updateClaimStatus(id, 'pending');
 }

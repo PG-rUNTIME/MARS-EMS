@@ -45,6 +45,26 @@ export async function getAvailableAmbulances(): Promise<Ambulance[]> {
   return apiGet<Ambulance[]>('/ambulances?status=available');
 }
 
+export interface AmbulanceRecommendation {
+  id: string;
+  callSign: string;
+  status: string;
+  base: string;
+  distanceKm: number | null;
+  hasGps: boolean;
+  recommended: boolean;
+  lastGpsUpdate: string | null;
+}
+
+export async function getRecommendedAmbulances(
+  lat: number,
+  lng: number
+): Promise<AmbulanceRecommendation[]> {
+  return apiGet<AmbulanceRecommendation[]>(
+    `/ambulances/recommend?incident_lat=${lat}&incident_lng=${lng}`
+  );
+}
+
 export async function updateAmbulanceStatus(
   id: string,
   status: AmbulanceStatus

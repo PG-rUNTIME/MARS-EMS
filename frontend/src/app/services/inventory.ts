@@ -1,18 +1,70 @@
-// Inventory service — mock implementation
-// Replace mock logic with apiGet/apiPost/apiPut calls when backend is ready.
+// Inventory service — real API implementation
+import { apiGet, apiPost, apiPut } from './api';
 
-import type { InventoryItem, InventoryBatch, DispatchRecord, AmbulanceInventory } from '@/app/utils/mockData';
-import {
-  inventoryItems as mockItems,
-  inventoryBatches as mockBatches,
-  dispatchRecords as mockDispatchRecords,
-  ambulanceInventories as mockAmbulanceInventories,
-} from '@/app/utils/mockData';
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category?: string;
+  unit?: string;
+  minStock: number;
+  description?: string;
+  active: boolean;
+  tenantId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
-let itemsStore = [...mockItems];
-let batchesStore = [...mockBatches];
-let dispatchStore = [...mockDispatchRecords];
-let ambulanceInvStore = [...mockAmbulanceInventories];
+export interface InventoryBatch {
+  id: string;
+  itemId: string;
+  itemName?: string;
+  baseId?: string;
+  baseName?: string;
+  quantity: number;
+  batchNumber?: string;
+  expiryDate?: string;
+  supplier?: string;
+  costPerUnit?: number;
+  receivedDate?: string;
+}
+
+export interface InventoryMovement {
+  id: string;
+  itemId: string;
+  itemName?: string;
+  movementType: string;
+  quantity: number;
+  fromLocation?: string;
+  toLocation?: string;
+  incidentId?: string;
+  ambulanceId?: string;
+  notes?: string;
+  performedBy?: string;
+  createdAt: string;
+}
+
+export interface TransferRequest {
+  id: string;
+  itemId: string;
+  itemName?: string;
+  fromLocation: string;
+  toLocation: string;
+  quantity: number;
+  status: string;
+  requestedBy?: string;
+  approvedBy?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InventoryStats {
+  totalItems: number;
+  lowStockItems: number;
+  expiringItems: number;
+  totalMovementsToday: number;
+  pendingTransfers: number;
+}
 
 let listeners: Array<() => void> = [];
 
@@ -28,64 +80,104 @@ export function onInventoryChange(fn: () => void) {
 }
 
 export async function getInventoryItems(): Promise<InventoryItem[]> {
-  return [...itemsStore];
+  return apiGet<InventoryItem[]>('/inventory/items');
 }
 
 export async function getInventoryItemById(id: string): Promise<InventoryItem | undefined> {
-  return itemsStore.find((i) => i.id === id);
+  try {
+    return await apiGet<InventoryItem>(`/inventory/items/${id}`);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function getLowStockItems(): Promise<InventoryItem[]> {
-  return itemsStore.filter((i) => i.currentStock <= i.minStock);
+  return apiGet<InventoryItem[]>('/inventory/items/low-stock');
 }
 
-export async function restockItem(
-  id: string,
-  quantity: number
-): Promise<InventoryItem | undefined> {
-  const index = itemsStore.findIndex((i) => i.id === id);
-  if (index === -1) return undefined;
-
-  itemsStore[index] = {
-    ...itemsStore[index],
-    currentStock: itemsStore[index].currentStock + quantity,
-    lastUpdated: new Date().toISOString(),
-  };
+export async function createInventoryItem(data: Partial<InventoryItem>): Promise<InventoryItem> {
+  const item = await apiPost<InventoryItem>('/inventory/items', data);
   notifyListeners();
-  return itemsStore[index];
+  return item;
 }
 
-export async function logUsage(
-  itemId: string,
-  quantity: number,
-  incidentId?: string
-): Promise<InventoryItem | undefined> {
-  const index = itemsStore.findIndex((i) => i.id === itemId);
-  if (index === -1) return undefined;
-
-  itemsStore[index] = {
-    ...itemsStore[index],
-    currentStock: Math.max(0, itemsStore[index].currentStock - quantity),
-    lastUpdated: new Date().toISOString(),
-  };
+export async function updateInventoryItem(id: string, data: Partial<InventoryItem>): Promise<InventoryItem> {
+  const item = await apiPut<InventoryItem>(`/inventory/items/${id}`, data);
   notifyListeners();
-  return itemsStore[index];
+  return item;
 }
 
-export async function getBatches(): Promise<InventoryBatch[]> {
-  return [...batchesStore];
+export async function getBatches(itemId?: string): Promise<InventoryBatch[]> {
+  const qs = itemId ? `?item_id=${itemId}` : '';
+  return apiGet<InventoryBatch[]>(`/inventory/batches${qs}`);
 }
 
-export async function getDispatchRecords(): Promise<DispatchRecord[]> {
-  return [...dispatchStore];
+export async function getExpiringBatches(daysAhead = 30): Promise<InventoryBatch[]> {
+  return apiGet<InventoryBatch[]>(`/inventory/batches/expiring?days=${daysAhead}`);
 }
 
-export async function getAmbulanceInventories(): Promise<AmbulanceInventory[]> {
-  return [...ambulanceInvStore];
+export async function restockItem(itemId: string, quantity: number, batchData?: Partial<InventoryBatch>): Promise<void> {
+  await apiPost('/inventory/batches', { itemId, quantity, ...batchData });
+  notifyListeners();
 }
 
-export async function getAmbulanceInventory(
-  ambulanceId: string
-): Promise<AmbulanceInventory | undefined> {
-  return ambulanceInvStore.find((ai) => ai.ambulanceId === ambulanceId);
+export async function getMovements(filters?: { itemId?: string; type?: string; limit?: number }): Promise<InventoryMovement[]> {
+  const params = new URLSearchParams();
+  if (filters?.itemId) params.set('item_id', filters.itemId);
+  if (filters?.type) params.set('movement_type', filters.type);
+  if (filters?.limit) params.set('limit', String(filters.limit));
+  const qs = params.toString();
+  return apiGet<InventoryMovement[]>(`/inventory/movements${qs ? `?${qs}` : ''}`);
+}
+
+export async function logUsage(itemId: string, quantity: number, incidentId?: string, ambulanceId?: string, notes?: string): Promise<void> {
+  await apiPost('/inventory/movements', {
+    itemId,
+    quantity,
+    movementType: 'issue',
+    incidentId,
+    ambulanceId,
+    notes,
+  });
+  notifyListeners();
+}
+
+export async function getTransferRequests(status?: string): Promise<TransferRequest[]> {
+  const qs = status ? `?status=${status}` : '';
+  return apiGet<TransferRequest[]>(`/inventory/transfers${qs}`);
+}
+
+export async function createTransferRequest(data: Partial<TransferRequest>): Promise<TransferRequest> {
+  const req = await apiPost<TransferRequest>('/inventory/transfers', data);
+  notifyListeners();
+  return req;
+}
+
+export async function approveTransfer(id: string): Promise<TransferRequest> {
+  const req = await apiPut<TransferRequest>(`/inventory/transfers/${id}/approve`, {});
+  notifyListeners();
+  return req;
+}
+
+export async function rejectTransfer(id: string, notes?: string): Promise<TransferRequest> {
+  const req = await apiPut<TransferRequest>(`/inventory/transfers/${id}/reject`, { notes });
+  notifyListeners();
+  return req;
+}
+
+export async function getInventoryStats(): Promise<InventoryStats> {
+  return apiGet<InventoryStats>('/inventory/stats');
+}
+
+// Legacy compat shims used by older components (InventoryDispatch, AmbulanceInventory)
+export async function getDispatchRecords() {
+  return apiGet<unknown[]>('/inventory/movements?movement_type=issue').catch(() => []);
+}
+
+export async function getAmbulanceInventories() {
+  return apiGet<unknown[]>('/inventory/ambulance-stock').catch(() => []);
+}
+
+export async function getAmbulanceInventory(ambulanceId: string) {
+  return apiGet<unknown>(`/inventory/ambulance-stock/${ambulanceId}`).catch(() => undefined);
 }

@@ -1,16 +1,49 @@
 import { ArrowRight, Check, X, Navigation, Ambulance, Activity, Building, CheckCircle } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
+import { Textarea } from '@/app/components/ui/textarea';
 import type { IncidentStatus } from '@/app/utils/mockData';
 import { useState } from 'react';
 
 interface IncidentStatusFlowProps {
   currentStatus: IncidentStatus;
-  onStatusUpdate: (newStatus: IncidentStatus) => void;
+  onStatusUpdate: (newStatus: IncidentStatus, reason?: string) => void;
   onClose: () => void;
 }
 
 export function IncidentStatusFlow({ currentStatus, onStatusUpdate, onClose }: IncidentStatusFlowProps) {
   const [confirmingStatus, setConfirmingStatus] = useState<{ status: IncidentStatus; label: string } | null>(null);
+  const [cancellationReason, setCancellationReason] = useState('');
+  const [showCancellation, setShowCancellation] = useState(false);
+
+  if (showCancellation) {
+    const validReason = cancellationReason.trim().length > 0;
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg max-w-md w-full p-6 space-y-5" role="dialog" aria-modal="true" aria-labelledby="cancel-incident-title">
+          <div>
+            <h2 id="cancel-incident-title" className="text-xl font-bold">Cancel incident</h2>
+            <p className="text-sm text-gray-600 mt-1">A reason is required for claims audit and reconciliation.</p>
+          </div>
+          <Textarea
+            value={cancellationReason}
+            onChange={(event) => setCancellationReason(event.target.value)}
+            placeholder="Enter cancellation or stand-down reason"
+            aria-label="Cancellation reason"
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" onClick={() => setShowCancellation(false)}>Back</Button>
+            <Button
+              disabled={!validReason}
+              className="bg-red-600 hover:bg-red-700"
+              onClick={() => onStatusUpdate('cancelled', cancellationReason.trim())}
+            >
+              Confirm cancellation
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const statusFlow: { 
     status: IncidentStatus; 
@@ -176,11 +209,7 @@ export function IncidentStatusFlow({ currentStatus, onStatusUpdate, onClose }: I
 
               {/* Special Cancel Option */}
               <button
-                onClick={() => {
-                  if (window.confirm('Are you sure you want to cancel this incident?')) {
-                    onStatusUpdate('cancelled');
-                  }
-                }}
+                onClick={() => setShowCancellation(true)}
                 className="w-full bg-red-600 text-white rounded-lg p-4 active:scale-95 transition-transform border-2 border-red-700"
               >
                 <div className="flex items-center justify-center gap-2">

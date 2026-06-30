@@ -29,6 +29,14 @@ httpx==0.28.1
 python-dateutil==2.9.0.post0
 pytz==2024.2
 
+# Document Management: PDF text extraction + OCR
+PyMuPDF==1.25.5
+Pillow==11.2.1
+pytesseract==0.3.13  # fallback only — Claude vision used for images when API key set
+
+# Anthropic Claude API (AI Insights + Claude vision OCR)
+anthropic==0.49.0
+
 # Dev / testing (not in production image)
 pytest==8.3.4
 pytest-asyncio==0.25.0

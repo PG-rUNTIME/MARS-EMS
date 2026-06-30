@@ -13,7 +13,7 @@ import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { Label } from '@/app/components/ui/label';
 import { Checkbox } from '@/app/components/ui/checkbox';
-import { getAvailableAmbulances } from '@/app/services/ambulances';
+import { getAvailableAmbulances, getRecommendedAmbulances, type AmbulanceRecommendation } from '@/app/services/ambulances';
 import { getAvailableCrew } from '@/app/services/crews';
 import type { Ambulance as AmbulanceType } from '@/app/utils/mockData';
 import type { CrewMember } from '@/app/services/crews';
@@ -22,6 +22,8 @@ interface DispatchAssignmentDialogProps {
   incidentId: string;
   incidentType: string;
   incidentLocation: string;
+  incidentLat?: number;
+  incidentLng?: number;
   currentAmbulance?: string;
   currentCrew?: string;
   open: boolean;
@@ -42,6 +44,8 @@ export function DispatchAssignmentDialog({
   incidentId,
   incidentType,
   incidentLocation,
+  incidentLat,
+  incidentLng,
   currentAmbulance,
   currentCrew,
   open,
@@ -53,6 +57,7 @@ export function DispatchAssignmentDialog({
   const [loading, setLoading] = useState(false);
   const [selectedAmbulance, setSelectedAmbulance] = useState<string | null>(null);
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
+  const [recommendations, setRecommendations] = useState<Record<string, AmbulanceRecommendation>>({});
 
   // Load real data whenever the dialog opens
   useEffect(() => {
@@ -61,10 +66,17 @@ export function DispatchAssignmentDialog({
     setSelectedCrew([]);
     setLoading(true);
 
-    Promise.all([getAvailableAmbulances(), getAvailableCrew()])
-      .then(([ambs, crewMembers]) => {
+    const recsPromise = incidentLat != null && incidentLng != null
+      ? getRecommendedAmbulances(incidentLat, incidentLng).catch(() => [])
+      : Promise.resolve([]);
+
+    Promise.all([getAvailableAmbulances(), getAvailableCrew(), recsPromise])
+      .then(([ambs, crewMembers, recs]) => {
         setAmbulances(ambs);
         setCrew(crewMembers);
+        const recMap: Record<string, AmbulanceRecommendation> = {};
+        recs.forEach((r) => { recMap[r.id] = r; });
+        setRecommendations(recMap);
       })
       .catch(() => { /* leave empty — user will see "no units" */ })
       .finally(() => setLoading(false));
@@ -141,6 +153,7 @@ export function DispatchAssignmentDialog({
                   <div className="space-y-3">
                     {ambulances.map((amb) => {
                       const isSelected = selectedAmbulance === amb.id;
+                      const rec = recommendations[amb.id];
                       return (
                         <div
                           key={amb.id}
@@ -148,6 +161,8 @@ export function DispatchAssignmentDialog({
                           className={`border-2 rounded-lg p-4 transition-all cursor-pointer
                             ${isSelected
                               ? 'border-red-600 bg-red-50'
+                              : rec?.recommended
+                              ? 'border-green-400 bg-green-50 hover:border-green-500'
                               : 'border-gray-200 hover:border-gray-300 bg-white'
                             }`}
                         >
@@ -159,9 +174,20 @@ export function DispatchAssignmentDialog({
                               </div>
                               <div>
                                 <h4 className="font-bold text-lg">{amb.callSign}</h4>
-                                <Badge className={`${STATUS_COLORS[amb.status] ?? STATUS_COLORS.offline} text-xs mt-1`}>
-                                  {amb.status.replace(/_/g, ' ').toUpperCase()}
-                                </Badge>
+                                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                  <Badge className={`${STATUS_COLORS[amb.status] ?? STATUS_COLORS.offline} text-xs`}>
+                                    {amb.status.replace(/_/g, ' ').toUpperCase()}
+                                  </Badge>
+                                  {rec?.recommended && (
+                                    <Badge className="bg-green-600 text-white text-xs">Recommended</Badge>
+                                  )}
+                                  {rec?.distanceKm != null && (
+                                    <span className="text-xs text-gray-500">~{rec.distanceKm} km</span>
+                                  )}
+                                  {rec && !rec.hasGps && (
+                                    <span className="text-xs text-gray-400">No GPS fix</span>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </div>

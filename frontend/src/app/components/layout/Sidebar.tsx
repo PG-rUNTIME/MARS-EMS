@@ -25,6 +25,7 @@ import {
   Radio,
   MapPin,
   ClipboardList,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/app/components/ui/utils';
 import { Button } from '@/app/components/ui/button';
@@ -54,9 +55,14 @@ const navigationItems: NavItem[] = [
   { path: '/audit', label: 'Audit Logs', icon: <ScrollText className="h-5 w-5" />, requiredModule: 'audit' },
   { path: '/settings', label: 'Settings', icon: <Settings className="h-5 w-5" />, requiredModule: 'settings' },
   // Inventory
-  { path: '/inventory', label: 'Inventory', icon: <Package className="h-5 w-5" />, requiredModule: 'inventory' },
-  { path: '/inventory-dispatch', label: 'Inventory Dispatch', icon: <Truck className="h-5 w-5" />, requiredModule: 'inventory-dispatch' },
+  { path: '/warehouse', label: 'Warehouse', icon: <Package className="h-5 w-5" />, requiredModule: 'warehouse' },
   { path: '/ambulance-inventory', label: 'Ambulance Inventory', icon: <Truck className="h-5 w-5" />, requiredModule: 'ambulance-inventory' },
+  { path: '/base-inventory', label: 'Base Inventory', icon: <Building2 className="h-5 w-5" />, requiredModule: 'base-inventory' },
+  { path: '/jump-bag-inventory', label: 'Jump Bag Inventory', icon: <Package className="h-5 w-5" />, requiredModule: 'jump-bag-inventory' },
+  { path: '/inventory-dispatch', label: 'Inventory Dispatch', icon: <Truck className="h-5 w-5" />, requiredModule: 'inventory-dispatch' },
+  { path: '/inventory-purchase-requests', label: 'Purchase Requests', icon: <FileText className="h-5 w-5" />, requiredModule: 'inventory-purchase-requests' },
+  { path: '/inventory-approvals', label: 'Inventory Approvals', icon: <Shield className="h-5 w-5" />, requiredModule: 'inventory-approvals' },
+  { path: '/inventory-supervisor-decisions', label: 'Decision History', icon: <FileCheck className="h-5 w-5" />, requiredModule: 'inventory-supervisor-decisions' },
   { path: '/inventory-report', label: 'Inventory Report', icon: <FileText className="h-5 w-5" />, requiredModule: 'inventory-report' },
   // Claims
   { path: '/claims', label: 'Claims', icon: <CreditCard className="h-5 w-5" />, requiredModule: 'claims' },
@@ -78,6 +84,8 @@ const navigationItems: NavItem[] = [
   { path: '/platform-audit', label: 'Platform Audit Logs', icon: <FileCheck className="h-5 w-5" />, requiredModule: 'platform-audit' },
   { path: '/platform-billing', label: 'Billing', icon: <CreditCard className="h-5 w-5" />, requiredModule: 'platform-billing' },
   { path: '/platform-settings', label: 'Platform Settings', icon: <Settings className="h-5 w-5" />, requiredModule: 'platform-settings' },
+  // AI Insights
+  { path: '/insights', label: 'AI Insights', icon: <Sparkles className="h-5 w-5" />, requiredModule: 'insights' },
 ];
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
@@ -85,6 +93,23 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const navigate = useNavigate();
 
   const accessibleItems = navigationItems.filter(item => hasAccess(item.requiredModule));
+  const dashboardItem = accessibleItems.find((item) => item.path === '/dashboard');
+  const inventoryPaths = new Set([
+    '/warehouse',
+    '/inventory-dispatch',
+    '/ambulance-inventory',
+    '/base-inventory',
+    '/jump-bag-inventory',
+    '/inventory-purchase-requests',
+    '/inventory-approvals',
+    '/inventory-supervisor-decisions',
+  ]);
+  const reportPaths = new Set(['/inventory-report']);
+  const inventoryItems = accessibleItems.filter((item) => inventoryPaths.has(item.path));
+  const reportItems = accessibleItems.filter((item) => reportPaths.has(item.path));
+  const otherItems = accessibleItems.filter(
+    (item) => item.path !== '/dashboard' && !inventoryPaths.has(item.path) && !reportPaths.has(item.path),
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -96,6 +121,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     'platform-admin': 'Platform Administrator',
     admin: 'System Administrator',
     inventory: 'Inventory Officer',
+    inventory_supervisor: 'Inventory Supervisor',
     claims: 'Claims Officer',
     'claims-supervisor': 'Claims Supervisor',
     dispatcher: 'Emergency Dispatcher',
@@ -124,49 +150,139 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </Button>
         </div>
 
-        <div className="px-6 py-4 border-b bg-gray-50">
-          <p className="text-xs text-gray-500 uppercase tracking-wide">Access Level</p>
-          <p className="text-sm font-semibold text-gray-900 mt-0.5">{roleLabel}</p>
-          {currentUser?.tenantName && (
-            <p className="text-xs text-gray-500 mt-1">{currentUser.tenantName}</p>
-          )}
+        <div className="px-4 pt-4 pb-3 border-b bg-white">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 shrink-0 rounded-md bg-red-600 text-white flex items-center justify-center text-sm font-bold">
+              M
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-gray-900 leading-tight">MARS EMS</p>
+              <p className="text-xs text-gray-500 leading-tight truncate">MARS EMS Zimbabwe</p>
+            </div>
+          </div>
+          <div className="mt-3 rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
+            <p className="text-[10px] text-gray-500 uppercase tracking-wide">Access Level</p>
+            <p className="text-sm font-semibold text-gray-900 leading-tight">{roleLabel}</p>
+            {currentUser?.tenantName && (
+              <p className="text-xs text-gray-500 mt-0.5 leading-tight">{currentUser.tenantName}</p>
+            )}
+          </div>
+          <div className="mt-3 border-b border-gray-200" />
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-6 px-3">
-          <div className="space-y-1">
-            {accessibleItems.map((item) => (
+        <nav className="flex-1 overflow-y-auto py-3 px-3">
+          <div className="space-y-1.5">
+            {dashboardItem ? (
               <NavLink
-                key={item.path}
-                to={item.path}
+                key={dashboardItem.path}
+                to={dashboardItem.path}
                 onClick={onClose}
                 className={({ isActive }) =>
                   cn(
-                    "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors",
+                    "w-full flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors border-l-[3px] [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:shrink-0",
                     isActive
-                      ? "bg-red-50 text-red-700"
+                      ? "bg-red-100/80 text-red-700 border-l-red-600"
                       : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
                   )
                 }
               >
-                {item.icon}
-                <span>{item.label}</span>
+                {dashboardItem.icon}
+                <span>{dashboardItem.label}</span>
               </NavLink>
-            ))}
+            ) : null}
+
+            {inventoryItems.length > 0 ? (
+              <div className="pt-2">
+                <p className="px-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Inventory</p>
+                <div className="space-y-1">
+                  {inventoryItems.map((item) => (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={onClose}
+                      className={({ isActive }) =>
+                        cn(
+                          "w-full flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors border-l-[3px] [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:shrink-0",
+                          isActive
+                            ? "bg-red-100/80 text-red-700 border-l-red-600"
+                            : "border-l-transparent text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                        )
+                      }
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {reportItems.length > 0 ? (
+              <div className="pt-2">
+                <p className="px-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Reports</p>
+                <div className="space-y-1">
+                  {reportItems.map((item) => (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={onClose}
+                      className={({ isActive }) =>
+                        cn(
+                          "w-full flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors border-l-[3px] [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:shrink-0",
+                          isActive
+                            ? "bg-red-100/80 text-red-700 border-l-red-600"
+                            : "border-l-transparent text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                        )
+                      }
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {otherItems.length > 0 ? (
+              <div className="pt-2">
+                <p className="px-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Navigation</p>
+                <div className="space-y-1">
+                  {otherItems.map((item) => (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={onClose}
+                      className={({ isActive }) =>
+                        cn(
+                          "w-full flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors border-l-[3px] [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:shrink-0",
+                          isActive
+                            ? "bg-red-100/80 text-red-700 border-l-red-600"
+                            : "border-l-transparent text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                        )
+                      }
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </nav>
 
-        <div className="border-t">
-          <div className="p-4 border-b">
+        <div className="mt-auto border-t">
+          <div className="px-3 pt-3">
             <button
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium text-red-600 hover:bg-red-50 transition-colors border-l-[3px] border-l-transparent [&>svg]:h-[18px] [&>svg]:w-[18px]"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut />
               <span>Logout</span>
             </button>
           </div>
-          <div className="p-4 text-center">
-            <p className="text-xs text-gray-400">Powered by <span className="font-semibold text-gray-600">CassavaAI</span></p>
+          <div className="px-4 py-3">
+            <p className="text-[11px] text-gray-400">Powered by <span className="font-semibold text-gray-500">CassavaAI</span></p>
           </div>
         </div>
       </aside>

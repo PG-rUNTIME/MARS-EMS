@@ -86,6 +86,15 @@ class Incident(Base):
     police_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     fire_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    # Pre-authorization (medical aid)
+    preauth_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    preauth_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    # Multiple Casualty Incident (MCI)
+    is_mci: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mci_estimated_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mci_triage_categories: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
+
     # Incident category
     incident_category: Mapped[str] = mapped_column(String(20), nullable=False, default="emergency")
 
@@ -114,6 +123,8 @@ class Incident(Base):
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
     )
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closure_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     def __repr__(self) -> str:
         return f"<Incident {self.id} ({self.status})>"
