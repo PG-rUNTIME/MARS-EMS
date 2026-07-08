@@ -12,8 +12,8 @@ const DEMO_ACCOUNTS = [
   { label: 'Admin', email: 'sarah.moyo@mars.co.zw' },
   { label: 'Dispatcher', email: 'michael.banda@mars.co.zw' },
   { label: 'Driver', email: 'david.mutasa@mars.co.zw' },
-  { label: 'Claims', email: 'grace.mutasa@mars.co.zw' },
-  { label: 'Supervisor', email: 'alice.moyo@mars.co.zw' },
+  { label: 'Claims Officer', email: 'grace.mutasa@mars.co.zw' },
+  { label: 'Claims Supervisor', email: 'alice.moyo@mars.co.zw' },
   { label: 'Inventory', email: 'john.ncube@mars.co.zw' },
 ];
 

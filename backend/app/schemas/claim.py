@@ -77,6 +77,16 @@ class UpdateClaimStatusRequest(BaseModel):
     notes: Optional[str] = None
 
 
+class UpdateClaimRequest(BaseModel):
+    patientName: Optional[str] = None
+    membershipNumber: Optional[str] = None
+    provider: Optional[str] = None
+    amount: Optional[float] = None
+    notes: Optional[str] = None
+    preauthCode: Optional[str] = None
+    documents: Optional[List[str]] = None
+
+
 class ClaimStatsOut(BaseModel):
     total: int
     byStatus: Dict[str, int]

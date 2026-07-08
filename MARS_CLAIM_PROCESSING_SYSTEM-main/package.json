@@ -1,0 +1,47 @@
+{
+  "name": "react-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes concurrently@9 -k -n vite,django -c blue,green \"vite --host --port 5180\" \"cd backend && if [ -x .venv/bin/python ]; then .venv/bin/python manage.py runserver 0.0.0.0:8001; else python3 manage.py runserver 0.0.0.0:8001; fi\"",
+    "dev:stack": "npm run dev",
+    "dev:vite": "vite --host --port 5180",
+    "dev:django": "cd backend && if [ -x .venv/bin/python ]; then .venv/bin/python manage.py runserver 0.0.0.0:8001; else python3 manage.py runserver 0.0.0.0:8001; fi",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^1.29.0",
+    "@hookform/resolvers": "^5.2.2",
+    "@types/react-signature-canvas": "^1.0.7",
+    "@types/recharts": "^1.8.29",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.7",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "prop-types": "^15.8.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-hook-form": "^7.72.1",
+    "react-is": "^19.2.5",
+    "react-signature-canvas": "^1.0.6",
+    "recharts": "^3.8.1",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^3.5.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/node": "^22.14.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "autoprefixer": "^10.4.21",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0"
+  }
+}

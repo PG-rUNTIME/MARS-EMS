@@ -66,6 +66,13 @@ export interface InventoryStats {
   pendingTransfers: number;
 }
 
+export interface Batch {
+  batchId: string;
+  itemId: string;
+  expiryDate: string;
+  quantity: number;
+}
+
 let listeners: Array<() => void> = [];
 
 function notifyListeners() {
@@ -107,9 +114,9 @@ export async function updateInventoryItem(id: string, data: Partial<InventoryIte
   return item;
 }
 
-export async function getBatches(itemId?: string): Promise<InventoryBatch[]> {
+export async function getBatches(itemId?: string): Promise<Batch[]> {
   const qs = itemId ? `?item_id=${itemId}` : '';
-  return apiGet<InventoryBatch[]>(`/inventory/batches${qs}`);
+  return apiGet<Batch[]>(`/inventory/batches${qs}`);
 }
 
 export async function getExpiringBatches(daysAhead = 30): Promise<InventoryBatch[]> {
@@ -180,4 +187,170 @@ export async function getAmbulanceInventories() {
 
 export async function getAmbulanceInventory(ambulanceId: string) {
   return apiGet<unknown>(`/inventory/ambulance-stock/${ambulanceId}`).catch(() => undefined);
+}
+
+// ─── Extended inventory workflow API (used by hub, bases, jump bags, reports) ───
+
+export interface BaseLocation {
+  id: string;
+  name: string;
+  code: string;
+  city: string;
+  region: string;
+  status: string;
+}
+
+export interface BaseItem {
+  itemId: string;
+  quantity: number;
+  lastUpdated: string;
+}
+
+export interface AmbulanceLite {
+  id: string;
+  callSign: string;
+  base: string;
+  status: string;
+}
+
+export interface HolderItem {
+  itemId: string;
+  quantity: number;
+  lastUpdated: string;
+}
+
+export interface JumpBag {
+  id: string;
+  name: string;
+  base: string;
+  status: string;
+}
+
+export type JumpBagItem = HolderItem;
+
+export interface TransferRequestOut {
+  id: string;
+  itemId: string;
+  expiryDate: string;
+  quantity: number;
+  sourceType: string;
+  sourceId: string | null;
+  destinationType: string;
+  destinationId: string;
+  status: string;
+  requestedAt: string;
+  requestedBy: string | null;
+  decidedAt?: string | null;
+  approvedBy?: string | null;
+  notes?: string | null;
+}
+
+export interface StockHistoryRow {
+  kind: string;
+  itemId: string;
+  itemName: string;
+  startQty: number;
+  endQty: number;
+  transferIn: number;
+  transferOut: number;
+  procurementIn: number;
+  usageOut: number;
+  disposalOut: number;
+}
+
+export interface StockHistoryUsage {
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  holderLabel: string;
+  incidentId?: string;
+}
+
+export interface StockHistoryDisposed {
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  holderLabel: string;
+  reason?: string;
+}
+
+export interface StockHistoryReport {
+  rows: StockHistoryRow[];
+  usage: StockHistoryUsage[];
+  disposed: StockHistoryDisposed[];
+}
+
+export async function getBases(): Promise<BaseLocation[]> {
+  return apiGet<BaseLocation[]>('/inventory/bases');
+}
+
+export async function getBaseItems(baseId: string): Promise<BaseItem[]> {
+  return apiGet<BaseItem[]>(`/inventory/bases/${baseId}/items`);
+}
+
+export async function getAmbulances(): Promise<AmbulanceLite[]> {
+  return apiGet<AmbulanceLite[]>('/inventory/ambulances');
+}
+
+export async function getAmbulanceItems(ambulanceId: string): Promise<HolderItem[]> {
+  return apiGet<HolderItem[]>(`/inventory/ambulances/${ambulanceId}/items`);
+}
+
+export async function getJumpBags(): Promise<JumpBag[]> {
+  return apiGet<JumpBag[]>('/inventory/jump-bags');
+}
+
+export async function getJumpBagItems(jumpBagId: string): Promise<JumpBagItem[]> {
+  return apiGet<JumpBagItem[]>(`/inventory/jump-bags/${jumpBagId}/items`);
+}
+
+export async function listTransferRequests(status = 'pending'): Promise<TransferRequestOut[]> {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+  return apiGet<TransferRequestOut[]>(`/inventory/transfer-requests${qs}`);
+}
+
+export async function submitTransferRequest(data: {
+  itemId: string;
+  expiryDate: string;
+  quantity: number;
+  sourceType: string;
+  sourceId?: string | null;
+  destinationType: string;
+  destinationId: string;
+  notes?: string;
+}): Promise<TransferRequestOut> {
+  const req = await apiPost<TransferRequestOut>('/inventory/transfer-requests', data);
+  notifyListeners();
+  return req;
+}
+
+export async function approveTransferRequest(requestId: string): Promise<Batch[]> {
+  const batches = await apiPost<Batch[]>(`/inventory/transfer-requests/${requestId}/approve`, {});
+  notifyListeners();
+  return batches;
+}
+
+export async function rejectTransferRequest(requestId: string, notes?: string): Promise<TransferRequestOut> {
+  const req = await apiPost<TransferRequestOut>(`/inventory/transfer-requests/${requestId}/reject`, { notes });
+  notifyListeners();
+  return req;
+}
+
+export async function getStockHistoryReport(params: {
+  start: string;
+  end: string;
+  includeWarehouse?: boolean;
+  includeBases?: boolean;
+  includeAmbulances?: boolean;
+  includeJumpBags?: boolean;
+}): Promise<StockHistoryReport> {
+  const search = new URLSearchParams({
+    start: params.start,
+    end: params.end,
+    includeWarehouse: String(params.includeWarehouse ?? true),
+    includeBases: String(params.includeBases ?? true),
+    includeAmbulances: String(params.includeAmbulances ?? true),
+    includeJumpBags: String(params.includeJumpBags ?? true),
+  });
+  return apiGet<StockHistoryReport>(`/inventory/reports/stock-history?${search.toString()}`);
 }

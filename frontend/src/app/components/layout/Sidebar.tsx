@@ -64,8 +64,10 @@ const navigationItems: NavItem[] = [
   { path: '/inventory-approvals', label: 'Inventory Approvals', icon: <Shield className="h-5 w-5" />, requiredModule: 'inventory-approvals' },
   { path: '/inventory-supervisor-decisions', label: 'Decision History', icon: <FileCheck className="h-5 w-5" />, requiredModule: 'inventory-supervisor-decisions' },
   { path: '/inventory-report', label: 'Inventory Report', icon: <FileText className="h-5 w-5" />, requiredModule: 'inventory-report' },
-  // Claims
-  { path: '/claims', label: 'Claims', icon: <CreditCard className="h-5 w-5" />, requiredModule: 'claims' },
+  // Claims Processing
+  { path: '/claims', label: 'Claims Dashboard', icon: <LayoutDashboard className="h-5 w-5" />, requiredModule: 'claims' },
+  { path: '/claims/list', label: 'All Claims', icon: <CreditCard className="h-5 w-5" />, requiredModule: 'claims-list' },
+  { path: '/claims/intake', label: 'New Claim', icon: <FileText className="h-5 w-5" />, requiredModule: 'claims-intake' },
   { path: '/documents', label: 'Documents', icon: <FolderOpen className="h-5 w-5" />, requiredModule: 'documents' },
   { path: '/digitization', label: 'Digitization', icon: <ScanLine className="h-5 w-5" />, requiredModule: 'digitization' },
   // Dispatcher
@@ -105,10 +107,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     '/inventory-supervisor-decisions',
   ]);
   const reportPaths = new Set(['/inventory-report']);
+  const claimsPaths = new Set(['/claims', '/claims/list', '/claims/intake', '/documents', '/digitization']);
   const inventoryItems = accessibleItems.filter((item) => inventoryPaths.has(item.path));
   const reportItems = accessibleItems.filter((item) => reportPaths.has(item.path));
+  const claimsItems = accessibleItems.filter((item) => claimsPaths.has(item.path));
   const otherItems = accessibleItems.filter(
-    (item) => item.path !== '/dashboard' && !inventoryPaths.has(item.path) && !reportPaths.has(item.path),
+    (item) => item.path !== '/dashboard' && !inventoryPaths.has(item.path) && !reportPaths.has(item.path) && !claimsPaths.has(item.path),
   );
 
   const handleLogout = async () => {
@@ -118,12 +122,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   };
 
   const roleLabel = currentUser ? {
-    'platform-admin': 'Platform Administrator',
+    platform_admin: 'Platform Administrator',
     admin: 'System Administrator',
     inventory: 'Inventory Officer',
     inventory_supervisor: 'Inventory Supervisor',
     claims: 'Claims Officer',
-    'claims-supervisor': 'Claims Supervisor',
+    claims_supervisor: 'Claims Supervisor',
     dispatcher: 'Emergency Dispatcher',
     driver: 'Ambulance Driver',
   }[currentUser.role] : '';
@@ -222,6 +226,32 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                 <p className="px-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Reports</p>
                 <div className="space-y-1">
                   {reportItems.map((item) => (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={onClose}
+                      className={({ isActive }) =>
+                        cn(
+                          "w-full flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors border-l-[3px] [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:shrink-0",
+                          isActive
+                            ? "bg-red-100/80 text-red-700 border-l-red-600"
+                            : "border-l-transparent text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                        )
+                      }
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {claimsItems.length > 0 ? (
+              <div className="pt-2">
+                <p className="px-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Claims Processing</p>
+                <div className="space-y-1">
+                  {claimsItems.map((item) => (
                     <NavLink
                       key={item.path}
                       to={item.path}

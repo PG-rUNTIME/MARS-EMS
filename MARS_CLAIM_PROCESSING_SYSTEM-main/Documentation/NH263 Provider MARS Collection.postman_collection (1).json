@@ -1,0 +1,783 @@
+{
+  "info": {
+    "_postman_id": "d38e8bab-f09a-466d-83f8-183cfa79bb5b",
+    "name": "NH263 Provider MARS Collection",
+    "description": "# NH263 \u2014 Direct provider integration (MARS)\n\nCalls **Health263 / NH263 servers directly** (no MARS backend proxy). Aligned with `backend/integrations/nh263/client.py` and `backend/.env.example`.\n\n## Hosts\n\n| Variable | Maps to | Purpose |\n|----------|---------|--------|\n| `iams_base_url` | `NH263_IAM_BASE_URL` | OAuth2 `POST /oauth2/token` |\n| `nexus_base_url` | `NH263_API_BASE_URL` | REST `/api/*` (member, claim, biometric, documents) |\n| `oauth_alt_base_url` | (optional) | Alternate IAM host for non-peek environments |\n\nUse HTTPS bases **without** a trailing slash.\n\n## Auth order\n\n1. **Auth \u2192 OAuth2 token** on `iams_base_url` \u2014 password grant; Basic auth from `basic_auth_token` or `oauth_client_id` + `oauth_client_secret`.\n2. Tests script saves `access_token` for subsequent requests.\n3. All `/api/*` calls send **`Authorization: Bearer {{access_token}}`** and **`X-Nexus-Org: {{nexus_org}}`** (required by Nexus; default `MARS`).\n\n## SLA\n\nClaim process may take **10\u201330s**; set Postman request timeout **\u2265 60s** for **Process claim**.\n\n## Vendor\n\n**Vendor / Nexus org: MARS** (`nexus_org`, `vendor_code`).\n\nImport **`NH263 Provider MARS.postman_environment.json`** and set secrets locally \u2014 never commit credentials.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "45167704",
+    "_collection_link": "https://go.postman.co/collection/45167704-d38e8bab-f09a-466d-83f8-183cfa79bb5b?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "OAuth2 token",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var token = pm.environment.get('basic_auth_token') || pm.collectionVariables.get('basic_auth_token') || '';",
+                  "var authHeader;",
+                  "if (token.trim()) {",
+                  "    token = token.trim();",
+                  "    authHeader = token.toLowerCase().startsWith('basic ') ? token : ('Basic ' + token);",
+                  "} else {",
+                  "    var id = pm.environment.get('oauth_client_id') || pm.collectionVariables.get('oauth_client_id') || '';",
+                  "    var secret = pm.environment.get('oauth_client_secret') || pm.collectionVariables.get('oauth_client_secret') || '';",
+                  "    if (id && secret) { authHeader = 'Basic ' + btoa(id + ':' + secret); }",
+                  "}",
+                  "if (authHeader) { pm.request.headers.upsert({ key: 'Authorization', value: authHeader }); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "try {",
+                  "    var j = pm.response.json();",
+                  "    if (j.access_token) {",
+                  "        pm.environment.set('access_token', j.access_token);",
+                  "        pm.collectionVariables.set('access_token', j.access_token);",
+                  "    }",
+                  "    if (j.refresh_token) { pm.environment.set('refresh_token', j.refresh_token); }",
+                  "    if (j.expires_in != null) { pm.environment.set('token_expires_in', String(j.expires_in)); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "username",
+                  "value": "{{oauth_username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{oauth_password}}"
+                },
+                {
+                  "key": "scope",
+                  "value": "{{oauth_scope}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{iams_base_url}}/oauth2/token",
+              "host": [
+                "{{iams_base_url}}"
+              ],
+              "path": [
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Direct NH263 OAuth2 on IAM host. Set `basic_auth_token` or client id/secret in environment. Tests persist `access_token`."
+          },
+          "response": [],
+          "description": "Direct NH263 OAuth2 password grant on IAM host (`NH263_IAM_BASE_URL`). Basic: `basic_auth_token` or client id/secret. Never commit secrets."
+        },
+        {
+          "name": "OAuth2 token (alternate IAM)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var token = pm.environment.get('basic_auth_token') || pm.collectionVariables.get('basic_auth_token') || '';",
+                  "var authHeader;",
+                  "if (token.trim()) {",
+                  "    token = token.trim();",
+                  "    authHeader = token.toLowerCase().startsWith('basic ') ? token : ('Basic ' + token);",
+                  "} else {",
+                  "    var id = pm.environment.get('oauth_client_id') || pm.collectionVariables.get('oauth_client_id') || '';",
+                  "    var secret = pm.environment.get('oauth_client_secret') || pm.collectionVariables.get('oauth_client_secret') || '';",
+                  "    if (id && secret) { authHeader = 'Basic ' + btoa(id + ':' + secret); }",
+                  "}",
+                  "if (authHeader) { pm.request.headers.upsert({ key: 'Authorization', value: authHeader }); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "try {",
+                  "    var j = pm.response.json();",
+                  "    if (j.access_token) {",
+                  "        pm.environment.set('access_token', j.access_token);",
+                  "        pm.collectionVariables.set('access_token', j.access_token);",
+                  "    }",
+                  "    if (j.refresh_token) { pm.environment.set('refresh_token', j.refresh_token); }",
+                  "    if (j.expires_in != null) { pm.environment.set('token_expires_in', String(j.expires_in)); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "username",
+                  "value": "{{oauth_username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{oauth_password}}"
+                },
+                {
+                  "key": "scope",
+                  "value": "{{oauth_scope}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{oauth_alt_base_url}}/oauth2/token",
+              "host": [
+                "{{oauth_alt_base_url}}"
+              ],
+              "path": [
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Direct NH263 OAuth2 on IAM host. Set `basic_auth_token` or client id/secret in environment. Tests persist `access_token`."
+          },
+          "response": [],
+          "description": "Same password grant against `oauth_alt_base_url` (e.g. devbox) when peek IAM is unavailable."
+        }
+      ],
+      "description": "OAuth2 on **IAM** (`iams_base_url`), not Nexus. Run **OAuth2 token** before any `/api/*` request."
+    },
+    {
+      "name": "Biometric",
+      "item": [
+        {
+          "name": "Biometric enroll",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"operation\": \"BIOMETRIC_ENROLL\",\r\n    \"practiceNumber\": \"{{practice_number}}\",\r\n    \"systemIdentifier\": \"{{system_identifier}}\",\r\n    \"authKey\": \"{{auth_key}}\",\r\n    \"countryCode\": \"{{country_code}}\",\r\n    \"timezone\": \"{{timezone}}\",\r\n    \"testIndicator\": \"{{bio_test_indicator}}\",\r\n    \"reference\": \"{{bio_reference}}\",\r\n    \"bypassIndicator\": \"{{bio_bypass_indicator}}\",\r\n    \"bypassReason\": \"{{bio_bypass_reason}}\",\r\n    \"location\": {\r\n        \"longitude\": \"{{location_longitude}}\",\r\n        \"latitude\": \"{{location_latitude}}\"\r\n    },\r\n    \"member\": {\r\n        \"numberOfBioRecords\": 1,\r\n        \"memberCodeType\": \"MEMBER_NUMBER\",\r\n        \"memberCode\": \"{{member_number}}\",\r\n        \"beneficiarySuffix\": \"{{beneficiary_suffix}}\",\r\n        \"biometricPayload\": [\r\n            {\r\n                \"type\": \"FIM\",\r\n                \"biometricSignature\": \"Rk1SACAyMAAAAAECAAABLAGQAMUAxQEAAABbJoCYACkBAEDJADN4AECkADqAAECMADsDAIB5AFUJAEDUAIXqAEC6AIZxAECqAJ/oAIB6AKIYAEDbAKfgAICJALEHAICaAMvXAICBAM0GAECxAM3ZAICCANisAIBpAN0sAECJAN/DAEBVAOOuAIA4AOOoAECFAOSzAICTAOfJAIBqAPQsAICbAQa5AID+AQdbAECkAQvGAECZARs1AICmARtvAIDmAR5eAEC1ASJuAIBRATspAEBcAUokAIDXAUtuAIB+AU0bAEDvAVdxAEDGAVz1AIBgAV0XAEC0AWf7AEDHAWp4AAAA\",\r\n                \"biometricStandard\": \"ISO_19794_2\",\r\n                \"indicator\": \"RIGHT_THUMB\"\r\n            }\r\n        ],\r\n        \"fundCode\": \"{{fund_code}}\"\r\n    }\r\n}"
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/api/biometric/enroll",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "api",
+                "biometric",
+                "enroll"
+              ]
+            },
+            "description": "PDF \u00a7 Biometric Enrolment \u2014 **timezone** placeholder corrected."
+          },
+          "response": []
+        },
+        {
+          "name": "Biometric verify",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"operation\": \"BIOMETRIC_VERIFY\",\r\n    \"practiceNumber\": \"{{practice_number}}\",\r\n    \"systemIdentifier\": \"{{system_identifier}}\",\r\n    \"authKey\": \"{{auth_key}}\",\r\n    \"countryCode\": \"{{country_code}}\",\r\n    \"timezone\": \"{{timezone}}\",\r\n    \"testIndicator\": \"{{bio_test_indicator}}\",\r\n    \"reference\": \"{{bio_reference}}\",\r\n    \"bypassIndicator\": \"{{bio_bypass_indicator}}\",\r\n    \"bypassReason\": \"{{bio_bypass_reason}}\",\r\n    \"location\": {\r\n        \"longitude\": \"{{location_longitude}}\",\r\n        \"latitude\": \"{{location_latitude}}\"\r\n    },\r\n    \"member\": {\r\n        \"numberOfBioRecords\": 1,\r\n        \"memberCodeType\": \"MEMBER_NUMBER\",\r\n        \"memberCode\": \"{{member_number}}\",\r\n        \"beneficiarySuffix\": \"{{beneficiary_suffix}}\",\r\n        \"biometricPayload\": [\r\n            {\r\n                \"type\": \"FIM\",\r\n                \"biometricSignature\": \"Rk1SACAyMAAAAAECAAABLAGQAMUAxQEAAABbJoCYACkBAEDJADN4AECkADqAAECMADsDAIB5AFUJAEDUAIXqAEC6AIZxAECqAJ/oAIB6AKIYAEDbAKfgAICJALEHAICaAMvXAICBAM0GAECxAM3ZAICCANisAIBpAN0sAECJAN/DAEBVAOOuAIA4AOOoAECFAOSzAICTAOfJAIBqAPQsAICbAQa5AID+AQdbAECkAQvGAECZARs1AICmARtvAIDmAR5eAEC1ASJuAIBRATspAEBcAUokAIDXAUtuAIB+AU0bAEDvAVdxAEDGAVz1AIBgAV0XAEC0AWf7AEDHAWp4AAAA\",\r\n                \"biometricStandard\": \"ISO_19794_2\"\r\n            }\r\n        ],\r\n        \"funderCode\": \"{{funder_code}}\"\r\n    }\r\n}"
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/api/biometric/verify",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "api",
+                "biometric",
+                "verify"
+              ]
+            },
+            "description": "PDF \u00a7 VERIFY \u2014 member uses **funderCode**."
+          },
+          "response": []
+        },
+        {
+          "name": "Biometric presign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"operation\": \"BIOMETRIC_PRESIGN\",\r\n    \"practiceNumber\": \"{{practice_number}}\",\r\n    \"systemIdentifier\": \"{{system_identifier}}\",\r\n    \"authKey\": \"{{auth_key}}\",\r\n    \"countryCode\": \"{{country_code}}\",\r\n    \"timezone\": \"{{timezone}}\",\r\n    \"testIndicator\": \"{{bio_test_indicator}}\",\r\n    \"reference\": \"{{bio_reference}}\",\r\n    \"bypassIndicator\": \"{{bio_bypass_indicator}}\",\r\n    \"bypassReason\": \"{{bio_bypass_reason}}\",\r\n    \"location\": {\r\n        \"longitude\": \"{{location_longitude}}\",\r\n        \"latitude\": \"{{location_latitude}}\"\r\n    },\r\n    \"member\": {\r\n        \"numberOfBioRecords\": 1,\r\n        \"memberCodeType\": \"MEMBER_NUMBER\",\r\n        \"memberCode\": \"{{member_number}}\",\r\n        \"beneficiarySuffix\": \"{{beneficiary_suffix}}\",\r\n        \"biometricPayload\": [\r\n            {\r\n                \"type\": \"FIM\",\r\n                \"biometricSignature\": \"Rk1SACAyMAAAAAECAAABLAGQAMUAxQEAAABbJoCYACkBAEDJADN4AECkADqAAECMADsDAIB5AFUJAEDUAIXqAEC6AIZxAECqAJ/oAIB6AKIYAEDbAKfgAICJALEHAICaAMvXAICBAM0GAECxAM3ZAICCANisAIBpAN0sAECJAN/DAEBVAOOuAIA4AOOoAECFAOSzAICTAOfJAIBqAPQsAICbAQa5AID+AQdbAECkAQvGAECZARs1AICmARtvAIDmAR5eAEC1ASJuAIBRATspAEBcAUokAIDXAUtuAIB+AU0bAEDvAVdxAEDGAVz1AIBgAV0XAEC0AWf7AEDHAWp4AAAA\",\r\n                \"biometricStandard\": \"ISO_19794_2\"\r\n            }\r\n        ],\r\n        \"funderCode\": \"{{funder_code}}\"\r\n    }\r\n}"
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/api/biometric/presign",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "api",
+                "biometric",
+                "presign"
+              ]
+            },
+            "description": "PDF \u00a7 PRESIGN \u2014 obtain bio token for subsequent CL claim when required."
+          },
+          "response": []
+        }
+      ],
+      "description": "NH263 Nexus biometric REST APIs (`{{nexus_base_url}}/api/biometric/*`)."
+    },
+    {
+      "name": "Member",
+      "item": [
+        {
+          "name": "Member lookup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"practiceNumber\": \"{{practice_number}}\",\r\n    \"systemIdentifier\": \"{{system_identifier}}\",\r\n    \"fundCode\": \"{{fund_code}}\",\r\n    \"authKey\": \"{{auth_key}}\",\r\n    \"countryCode\": \"{{country_code}}\",\r\n    \"timezone\": \"{{timezone}}\",\r\n    \"testIndicator\": \"{{member_test_indicator}}\",\r\n    \"lookupBy\": \"MEMBER_NUMBER\",\r\n    \"member\": {\r\n        \"memberNumber\": \"{{member_number}}\",\r\n        \"memberSuffix\": \"{{member_suffix}}\"\r\n    }\r\n}"
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/api/member/lookup",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "api",
+                "member",
+                "lookup"
+              ]
+            },
+            "description": "PDF \u00a7 Member lookup \u2014 repaired malformed curl from specification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Claims REST",
+      "item": [
+        {
+          "name": "Process claim",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function nh263TxnId() {",
+                  "    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';",
+                  "    var out = '';",
+                  "    for (var i = 0; i < 27; i++) {",
+                  "        out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));",
+                  "    }",
+                  "    return out;",
+                  "}",
+                  "var lock = pm.environment.get('txn_number_lock');",
+                  "if (lock !== 'true') { pm.environment.set('txn_number', nh263TxnId()); }"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.environment.set('last_http_status', String(pm.response.code));",
+                  "try {",
+                  "    var json = pm.response.json();",
+                  "    function pickBody(j) {",
+                  "        if (!j) return null;",
+                  "        if (j.body && j.body.data) return j.body.data;",
+                  "        if (j.data) return j.data;",
+                  "        return j;",
+                  "    }",
+                  "    var data = pickBody(json);",
+                  "    var resp = data && data.response ? data.response : null;",
+                  "    if (resp && resp.transactionResponse) {",
+                  "        pm.environment.set('last_transaction_number', resp.transactionResponse.number || '');",
+                  "        pm.environment.set('last_transaction_type', resp.transactionResponse.type || '');",
+                  "    }",
+                  "    if (resp && resp.claimHeaderResponse) {",
+                  "        var ch = resp.claimHeaderResponse;",
+                  "        pm.environment.set('last_response_code', ch.responseCode || '');",
+                  "        pm.environment.set('last_reference_number', ch.referenceNumber != null ? String(ch.referenceNumber) : '');",
+                  "        pm.environment.set('last_authorisation_number', ch.authorisationNumber != null ? String(ch.authorisationNumber) : '');",
+                  "        pm.environment.set('last_whom_to_pay', ch.whomToPay != null ? String(ch.whomToPay) : '');",
+                  "    }",
+                  "} catch (e) {",
+                  "    pm.environment.set('last_response_code', '');",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"request\": {\r\n        \"authToken\": \"{{auth_key}}\",\r\n        \"transaction\": {\r\n            \"versionNumber\": \"{{claim_version_number}}\",\r\n            \"type\": \"CL\",\r\n            \"number\": \"{{txn_number}}\",\r\n            \"destinationCode\": \"{{destination_code}}\",\r\n            \"softwareIdentifier\": \"{{software_identifier}}\",\r\n            \"originalSoftwareIdentifier\": null,\r\n            \"dateTime\": \"{{claim_transaction_datetime}}\",\r\n            \"transactionLink\": null,\r\n            \"testClaimIndicator\": \"{{test_claim_indicator}}\",\r\n            \"countryISOCode\": \"{{country_iso_code}}\",\r\n            \"timeZone\": \"{{timezone}}\"\r\n        },\r\n        \"provider\": {\r\n            \"role\": \"SP\",\r\n            \"practiceNumber\": \"{{provider_practice_number}}\",\r\n            \"practiceName\": \"{{provider_practice_name}}\"\r\n        },\r\n        \"member\": {\r\n            \"medicalSchemeNumber\": \"{{member_medical_scheme_number}}\",\r\n            \"medicalSchemeName\": \"{{member_medical_scheme_name}}\"\r\n        },\r\n        \"patient\": {\r\n            \"dependantCode\": \"01\",\r\n            \"newBornIndicator\": \"N\",\r\n            \"personal\": {\r\n                \"title\": \"MR.\",\r\n                \"surname\": \"DOE\",\r\n                \"firstName\": \"JOHN\",\r\n                \"gender\": \"M\",\r\n                \"idNumber\": \"{{patient_national_id}}\",\r\n                \"dateOfBirth\": \"19610909\"\r\n            }\r\n        },\r\n        \"claimHeader\": {\r\n            \"claimNumber\": \"{{claim_header_number}}\",\r\n            \"claimDateTime\": \"{{claim_header_datetime}}\",\r\n            \"totalServices\": 3,\r\n            \"totalConsumables\": 0,\r\n            \"whomToPay\": \"P\",\r\n            \"inHospitalIndicator\": \"N\",\r\n            \"authorisation\": [],\r\n            \"message\": [],\r\n            \"totalValues\": {\r\n                \"grossAmount\": 12000,\r\n                \"nettAmount\": 12000,\r\n                \"patientPayAmount\": 0,\r\n                \"settledAmount\": 0,\r\n                \"currency\": \"{{claim_currency}}\"\r\n            }\r\n        },\r\n        \"service\": [\r\n            {\r\n                \"type\": \"T\",\r\n                \"number\": 1,\r\n                \"codeSet\": \"OTHER\",\r\n                \"code\": \"89155\",\r\n                \"codeDescription\": \"ALLERGY PROFILE ONLY ELISA X 15\",\r\n                \"chargeableUnit\": \"U\",\r\n                \"chargeableQuantity\": 500,\r\n                \"serviceStartDateTime\": \"{{service_datetime}}\",\r\n                \"serviceEndDateTime\": \"{{service_datetime}}\",\r\n                \"numberOfConsumables\": 0,\r\n                \"identifier\": 1048576,\r\n                \"numberOfLaboratoryRecords\": 0,\r\n                \"numberOfToothRecords\": 0,\r\n                \"numberOfDentalLaboratoryRecords\": 0,\r\n                \"numberOfOptometryRecords\": 0,\r\n                \"whomToPay\": \"P\",\r\n                \"authorisation\": [],\r\n                \"procedure\": [],\r\n                \"provider\": [],\r\n                \"diagnosis\": [],\r\n                \"subTotalValues\": {\r\n                    \"grossAmount\": 2000,\r\n                    \"nettAmount\": 2000,\r\n                    \"patientPayAmount\": 0,\r\n                    \"settledAmount\": 0,\r\n                    \"currency\": \"{{claim_currency}}\"\r\n                },\r\n                \"consumable\": [],\r\n                \"laboratory\": [],\r\n                \"toothDetail\": [],\r\n                \"dentalLaboratory\": [],\r\n                \"optometry\": [],\r\n                \"message\": [],\r\n                \"totalValues\": {\r\n                    \"grossAmount\": 2000,\r\n                    \"nettAmount\": 2000,\r\n                    \"patientPayAmount\": 0,\r\n                    \"settledAmount\": 0,\r\n                    \"currency\": \"{{claim_currency}}\"\r\n                }\r\n            },\r\n            {\r\n                \"type\": \"T\",\r\n                \"number\": 2,\r\n                \"codeSet\": \"OTHER\",\r\n                \"code\": \"89151\",\r\n                \"codeDescription\": \"GLYCOSYLATED HB\",\r\n                \"chargeableUnit\": \"U\",\r\n                \"chargeableQuantity\": 200,\r\n                \"serviceStartDateTime\": \"{{service_datetime}}\",\r\n                \"serviceEndDateTime\": \"{{service_datetime}}\",\r\n                \"numberOfConsumables\": 0,\r\n                \"identifier\": 2097152,\r\n                \"numberOfLaboratoryRecords\": 0,\r\n                \"numberOfToothRecords\": 0,\r\n                \"numberOfDentalLaboratoryRecords\": 0,\r\n                \"numberOfOptometryRecords\": 0,\r\n                \"whomToPay\": \"P\",\r\n                \"authorisation\": [],\r\n                \"procedure\": [],\r\n                \"provider\": [],\r\n                \"diagnosis\": [],\r\n                \"subTotalValues\": {\r\n                    \"grossAmount\": 5000,\r\n                    \"nettAmount\": 5000,\r\n                    \"patientPayAmount\": 0,\r\n                    \"settledAmount\": 0,\r\n                    \"currency\": \"{{claim_currency}}\"\r\n                },\r\n                \"consumable\": [],\r\n                \"laboratory\": [],\r\n                \"toothDetail\": [],\r\n                \"dentalLaboratory\": [],\r\n                \"optometry\": [],\r\n                \"message\": [],\r\n                \"totalValues\": {\r\n                    \"grossAmount\": 5000,\r\n                    \"nettAmount\": 5000,\r\n                    \"patientPayAmount\": 0,\r\n                    \"settledAmount\": 0,\r\n                    \"currency\": \"{{claim_currency}}\"\r\n                }\r\n            },\r\n            {\r\n                \"type\": \"T\",\r\n                \"number\": 3,\r\n                \"codeSet\": \"OTHER\",\r\n                \"code\": \"89051\",\r\n                \"codeDescription\": \"FBC (FULL BLOOD COUNT)\",\r\n                \"chargeableUnit\": \"U\",\r\n                \"chargeableQuantity\": 200,\r\n                \"serviceStartDateTime\": \"{{service_datetime}}\",\r\n                \"serviceEndDateTime\": \"{{service_datetime}}\",\r\n                \"numberOfConsumables\": 0,\r\n                \"identifier\": 3145728,\r\n                \"numberOfLaboratoryRecords\": 0,\r\n                \"numberOfToothRecords\": 0,\r\n                \"numberOfDentalLaboratoryRecords\": 0,\r\n                \"numberOfOptometryRecords\": 0,\r\n                \"whomToPay\": \"P\",\r\n                \"authorisation\": [],\r\n                \"procedure\": [],\r\n                \"provider\": [],\r\n                \"diagnosis\": [],\r\n                \"subTotalValues\": {\r\n                    \"grossAmount\": 5000,\r\n                    \"nettAmount\": 5000,\r\n                    \"patientPayAmount\": 0,\r\n                    \"settledAmount\": 0,\r\n                    \"currency\": \"{{claim_currency}}\"\r\n                },\r\n                \"consumable\": [],\r\n                \"laboratory\": [],\r\n                \"toothDetail\": [],\r\n                \"dentalLaboratory\": [],\r\n                \"optometry\": [],\r\n                \"message\": [],\r\n                \"totalValues\": {\r\n                    \"grossAmount\": 5000,\r\n                    \"nettAmount\": 5000,\r\n                    \"patientPayAmount\": 0,\r\n                    \"settledAmount\": 0,\r\n                    \"currency\": \"{{claim_currency}}\"\r\n                }\r\n            }\r\n        ]\r\n    }\r\n}"
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/api/claim/process",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "api",
+                "claim",
+                "process"
+              ]
+            },
+            "description": "Direct `POST /api/claim/process` on Nexus. Allow \u226560s client timeout. Pre-request generates `txn_number` unless `txn_number_lock=true`."
+          },
+          "response": [
+            {
+              "name": "Example \u2014 Docs/accepted (responseCode A)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{access_token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"request\": {\n    \"transaction\": {\n      \"versionNumber\": \"2.2\",\n      \"type\": \"CL\",\n      \"number\": \"82XU5VD9LEPPIYF5NP5AH2J6Z\",\n      \"destinationCode\": \"QUESZWA\",\n      \"softwareIdentifier\": \"HMS263\",\n      \"originalSoftwareIdentifier\": null,\n      \"dateTime\": \"20260421150158\",\n      \"transactionLink\": null,\n      \"testClaimIndicator\": \"Y\",\n      \"countryISOCode\": \"ZW\",\n      \"timeZone\": \"Africa/Harare\"\n    },\n    \"provider\": {\n      \"role\": \"SP\",\n      \"practiceNumber\": \"09490\",\n      \"groupPracticeNumber\": null,\n      \"practiceName\": \"Ponai Medical Centre ( Avondale)\",\n      \"contact\": null,\n      \"country\": null\n    },\n    \"member\": {\n      \"medicalSchemeNumber\": \"000128\",\n      \"medicalSchemeName\": \"Quest Vitality\",\n      \"medicalSchemePlan\": null,\n      \"medicalSchemeOption\": null,\n      \"personal\": null\n    },\n    \"patient\": {\n      \"dependantCode\": \"00\",\n      \"newBornIndicator\": \"N\",\n      \"personal\": {\n        \"title\": null,\n        \"surname\": \"MASARIRA\",\n        \"firstName\": \"FORTUNE\",\n        \"initials\": \"F\",\n        \"gender\": \"M\",\n        \"idNumber\": \"04171199L04\",\n        \"idType\": null,\n        \"dateOfBirth\": \"19951114\"\n      },\n      \"biometricData\": {\n        \"type\": \"FPI\",\n        \"data\": \"Rk1SACAyMAAAAADqAAABLAGQAMUAxQEAAABjIoDqAA8NAED8ABiQAIENACgHAIC6ADAKAEDjADgNAICUADoOAEEGAEQAAECCAFcNAIESAF72AECTAG2KAEDGAG8DAIBhAIoNAEAwAI0VAEDrAJHuAECoAJn+AICRAKGHAIB0ALENAEBGALoUAEDOAL7sAIDqAMlrAIAQANSTAECcANZ7AEAbAPQbAIBPAP4QAEDYASDkAED4AShhAECqAShvAED3ATphAECfAUCDAEDrAUJnAIA4AUcXAECqAWKGAEBdAW0bAIDTAXRpAAAA\",\n        \"overrideIndicator\": \"N\",\n        \"overrideReason\": \"\"\n      }\n    },\n    \"claimHeader\": {\n      \"claimNumber\": \"Claim SMS\",\n      \"claimDateTime\": \"20260421150158\",\n      \"totalServices\": 1,\n      \"totalConsumables\": 0,\n      \"whomToPay\": \"P\",\n      \"inHospitalIndicator\": \"N\",\n      \"mvaIndicator\": null,\n      \"iodIndicator\": null,\n      \"accidentIndicator\": null,\n      \"emergencyIndicator\": null,\n      \"dateOfAccident\": null,\n      \"wcaNo\": null,\n      \"batchNumber\": null,\n      \"batchDateTime\": null,\n      \"authorisation\": [],\n      \"admission\": null,\n      \"discharge\": null,\n      \"message\": [],\n      \"totalValues\": {\n        \"grossAmount\": 5000,\n        \"nettAmount\": null,\n        \"receiptAmount\": null,\n        \"levyAmount\": null,\n        \"discountAmount\": null,\n        \"genericSurchargeAmount\": null,\n        \"patientPayAmount\": 0,\n        \"overChargeAmount\": null,\n        \"containerFeeAmount\": null,\n        \"dispensingFeeAmount\": null,\n        \"professionalFeeAmount\": null,\n        \"varianceAmount\": null,\n        \"currency\": \"USD\"\n      }\n    },\n    \"service\": [\n      {\n        \"type\": \"T\",\n        \"number\": 1,\n        \"codeSet\": \"OTHER\",\n        \"code\": \"90050\",\n        \"codeDescription\": \"Initial consultation at rooms\",\n        \"secondaryCode\": \"90050\",\n        \"chargeableUnit\": \"U\",\n        \"chargeableQuantity\": 100,\n        \"sectionType\": null,\n        \"serviceStartDateTime\": \"20260421145900\",\n        \"serviceEndDateTime\": \"20260421145900\",\n        \"externalReferenceNumber\": null,\n        \"benefitCode\": null,\n        \"benefitDescription\": null,\n        \"numberOfConsumables\": 0,\n        \"identifier\": 1048576,\n        \"numberOfLaboratoryRecords\": 0,\n        \"numberOfToothRecords\": 0,\n        \"numberOfDentalLaboratoryRecords\": 0,\n        \"numberOfOptometryRecords\": 0,\n        \"whomToPay\": \"P\",\n        \"updateIndicator\": null,\n        \"authorisation\": [],\n        \"procedure\": [],\n        \"provider\": [],\n        \"diagnosis\": [\n          {\n            \"stage\": \"P\",\n            \"codeSet\": \"ICD\",\n            \"code\": \"R51\"\n          }\n        ],\n        \"subTotalValues\": {\n          \"grossAmount\": 5000,\n          \"nettAmount\": 5000,\n          \"receiptAmount\": null,\n          \"levyAmount\": null,\n          \"discountAmount\": null,\n          \"genericSurchargeAmount\": null,\n          \"patientPayAmount\": 0,\n          \"overChargeAmount\": null,\n          \"containerFeeAmount\": null,\n          \"dispensingFeeAmount\": null,\n          \"professionalFeeAmount\": null,\n          \"varianceAmount\": null,\n          \"currency\": \"USD\"\n        },\n        \"consumable\": [],\n        \"laboratory\": [],\n        \"toothDetail\": [],\n        \"dentalLaboratory\": [],\n        \"optometry\": [],\n        \"message\": [],\n        \"totalValues\": {\n          \"grossAmount\": 5000,\n          \"nettAmount\": 5000,\n          \"receiptAmount\": null,\n          \"levyAmount\": null,\n          \"discountAmount\": null,\n          \"genericSurchargeAmount\": null,\n          \"patientPayAmount\": 0,\n          \"overChargeAmount\": null,\n          \"containerFeeAmount\": null,\n          \"dispensingFeeAmount\": null,\n          \"professionalFeeAmount\": null,\n          \"varianceAmount\": null,\n          \"currency\": \"USD\"\n        }\n      }\n    ]\n  }\n}"
+                },
+                "url": {
+                  "raw": "https://nexus.peek.health263.co.zw/api/claim/process",
+                  "protocol": "https",
+                  "host": [
+                    "nexus",
+                    "peek",
+                    "health263",
+                    "co",
+                    "zw"
+                  ],
+                  "path": [
+                    "api",
+                    "claim",
+                    "process"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"headers\": {\n    \"Content-Type\": [\n      \"application/json\"\n    ]\n  },\n  \"body\": {\n    \"data\": {\n      \"response\": {\n        \"transactionResponse\": {\n          \"type\": \"CR\",\n          \"number\": \"82XU5VD9LEPPIYF5NP5AH2J6Z\",\n          \"dateTime\": \"20260421150157\",\n          \"timeZone\": \"Africa/Harare\"\n        },\n        \"member\": {\n          \"medicalSchemeNumber\": \"000128\",\n          \"medicalSchemeName\": \"Quest Vitality\",\n          \"medicalSchemePlan\": null,\n          \"medicalSchemeOption\": null,\n          \"personal\": null\n        },\n        \"claimHeaderResponse\": {\n          \"whomToPay\": \"P\",\n          \"responseCode\": \"A\",\n          \"referenceNumber\": \"1838\",\n          \"authorisationNumber\": \"8:10\",\n          \"batchNumber\": null,\n          \"batchDate\": null,\n          \"funderBatchNumber\": null,\n          \"message\": [\n            {\n              \"type\": \"I\",\n              \"code\": \"NX0950\",\n              \"description\": \"Transaction processed in test environment\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": \"NX1210\",\n              \"description\": \"Biometric matched to beneficiary\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": null,\n              \"description\": \"Claim submitted and will be processed further. No Award and shortfal details available before processing\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": null,\n              \"description\": \"Claim Processed Successfully\"\n            }\n          ],\n          \"totalValues\": {\n            \"grossAmount\": 5000,\n            \"nettAmount\": 0,\n            \"receiptAmount\": null,\n            \"levyAmount\": null,\n            \"discountAmount\": null,\n            \"genericSurchargeAmount\": null,\n            \"patientPayAmount\": 5000,\n            \"overChargeAmount\": null,\n            \"containerFeeAmount\": null,\n            \"dispensingFeeAmount\": null,\n            \"professionalFeeAmount\": null,\n            \"varianceAmount\": null,\n            \"currency\": \"USD\"\n          }\n        },\n        \"serviceResponse\": [\n          {\n            \"number\": 1,\n            \"benefitCode\": \"90050\",\n            \"benefitDescription\": null,\n            \"secondaryCode\": \"90050\",\n            \"authorisationNumber\": null,\n            \"identifier\": 1048576,\n            \"whomToPay\": \"P\",\n            \"subTotalValues\": {\n              \"grossAmount\": 5000,\n              \"nettAmount\": 0,\n              \"receiptAmount\": null,\n              \"levyAmount\": null,\n              \"discountAmount\": null,\n              \"genericSurchargeAmount\": null,\n              \"patientPayAmount\": 5000,\n              \"overChargeAmount\": null,\n              \"containerFeeAmount\": null,\n              \"dispensingFeeAmount\": null,\n              \"professionalFeeAmount\": null,\n              \"varianceAmount\": null,\n              \"currency\": \"USD\"\n            },\n            \"consumableResponse\": [],\n            \"dentalLaboratoryResponse\": [],\n            \"optometryResponse\": [],\n            \"message\": [\n              {\n                \"type\": \"I\",\n                \"code\": null,\n                \"description\": \"12\"\n              }\n            ],\n            \"totalValues\": {\n              \"grossAmount\": 5000,\n              \"nettAmount\": 0,\n              \"receiptAmount\": null,\n              \"levyAmount\": null,\n              \"discountAmount\": null,\n              \"genericSurchargeAmount\": null,\n              \"patientPayAmount\": 5000,\n              \"overChargeAmount\": null,\n              \"containerFeeAmount\": null,\n              \"dispensingFeeAmount\": null,\n              \"professionalFeeAmount\": null,\n              \"varianceAmount\": null,\n              \"currency\": \"USD\"\n            }\n          }\n        ],\n        \"message\": [\n          {\n            \"type\": \"I\",\n            \"code\": null,\n            \"description\": \"Claim submitted. Claim No: 8:10,  Details Lines: 1\"\n          }\n        ]\n      }\n    },\n    \"messages\": []\n  },\n  \"statusCodeValue\": 200,\n  \"statusCode\": \"OK\"\n}"
+            },
+            {
+              "name": "Example \u2014 Docs/partial (responseCode P)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{access_token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"request\": {\n    \"transaction\": {\n      \"versionNumber\": \"2.2\",\n      \"type\": \"CL\",\n      \"number\": \"VB11LDJKVCNB1WMQSXP5W5ZSZ\",\n      \"destinationCode\": \"FMGUZWA\",\n      \"softwareIdentifier\": \"HMS263\",\n      \"originalSoftwareIdentifier\": null,\n      \"dateTime\": \"20260417002718\",\n      \"transactionLink\": null,\n      \"testClaimIndicator\": \"Y\",\n      \"countryISOCode\": \"ZW\",\n      \"timeZone\": \"Africa/Harare\"\n    },\n    \"provider\": {\n      \"role\": \"SP\",\n      \"practiceNumber\": \"09490\",\n      \"groupPracticeNumber\": null,\n      \"practiceName\": \"Ponai Medical Centre ( Avondale)\",\n      \"contact\": null,\n      \"country\": null\n    },\n    \"member\": {\n      \"medicalSchemeNumber\": \"14461708\",\n      \"medicalSchemeName\": \"First Mutual Health\",\n      \"medicalSchemePlan\": null,\n      \"medicalSchemeOption\": null,\n      \"personal\": null\n    },\n    \"patient\": {\n      \"dependantCode\": \"00\",\n      \"newBornIndicator\": \"N\",\n      \"personal\": {\n        \"title\": \"MR\",\n        \"surname\": \"SANDWICH\",\n        \"firstName\": \"GARLIC OLYMPICS\",\n        \"initials\": \"G\",\n        \"gender\": \"M\",\n        \"idNumber\": \"144617080\",\n        \"idType\": null,\n        \"dateOfBirth\": \"19660928\"\n      },\n      \"biometricData\": {\n        \"type\": \"FPI\",\n        \"data\": \"Rk1SACAyMAAAAACWAAABBAEsAMUAxQEAAABjFEB5ABADAIBiABmJAEBHACcTAEClADTuAEAXADkaAIC8ADtrAEBuAEyDAEAtAHsRAECzAJTnAECCAJt1AEDQAJtfAEDSAK9hAEDDALNkAEB7ALWGAIAXAMcfAECEANaNAICxAOhoAEDcAO9fAIA+AO8hAECbARqQAAAA\",\n        \"overrideIndicator\": \"N\",\n        \"overrideReason\": \"\"\n      }\n    },\n    \"claimHeader\": {\n      \"claimNumber\": \"CN260417.0026222.09490.SGYA\",\n      \"claimDateTime\": \"20260417002718\",\n      \"totalServices\": 1,\n      \"totalConsumables\": 0,\n      \"whomToPay\": \"P\",\n      \"inHospitalIndicator\": \"N\",\n      \"mvaIndicator\": null,\n      \"iodIndicator\": null,\n      \"accidentIndicator\": null,\n      \"emergencyIndicator\": null,\n      \"dateOfAccident\": null,\n      \"wcaNo\": null,\n      \"batchNumber\": null,\n      \"batchDateTime\": null,\n      \"authorisation\": [],\n      \"admission\": null,\n      \"discharge\": null,\n      \"message\": [],\n      \"totalValues\": {\n        \"grossAmount\": 5000,\n        \"nettAmount\": null,\n        \"receiptAmount\": null,\n        \"levyAmount\": null,\n        \"discountAmount\": null,\n        \"genericSurchargeAmount\": null,\n        \"patientPayAmount\": 0,\n        \"overChargeAmount\": null,\n        \"containerFeeAmount\": null,\n        \"dispensingFeeAmount\": null,\n        \"professionalFeeAmount\": null,\n        \"varianceAmount\": null,\n        \"currency\": \"USD\"\n      }\n    },\n    \"service\": [\n      {\n        \"type\": \"T\",\n        \"number\": 1,\n        \"codeSet\": \"OTHER\",\n        \"code\": \"90051\",\n        \"codeDescription\": \"Subsequent consultation at rooms for same illness\",\n        \"secondaryCode\": \"90051\",\n        \"chargeableUnit\": \"U\",\n        \"chargeableQuantity\": 100,\n        \"sectionType\": null,\n        \"serviceStartDateTime\": \"20260201002200\",\n        \"serviceEndDateTime\": \"20260301002200\",\n        \"externalReferenceNumber\": null,\n        \"benefitCode\": null,\n        \"benefitDescription\": null,\n        \"numberOfConsumables\": 0,\n        \"identifier\": 1048576,\n        \"numberOfLaboratoryRecords\": 0,\n        \"numberOfToothRecords\": 0,\n        \"numberOfDentalLaboratoryRecords\": 0,\n        \"numberOfOptometryRecords\": 0,\n        \"whomToPay\": \"P\",\n        \"updateIndicator\": null,\n        \"authorisation\": [],\n        \"procedure\": [],\n        \"provider\": [],\n        \"diagnosis\": [\n          {\n            \"stage\": \"P\",\n            \"codeSet\": \"ICD\",\n            \"code\": \"M34\"\n          }\n        ],\n        \"subTotalValues\": {\n          \"grossAmount\": 5000,\n          \"nettAmount\": 5000,\n          \"receiptAmount\": null,\n          \"levyAmount\": null,\n          \"discountAmount\": null,\n          \"genericSurchargeAmount\": null,\n          \"patientPayAmount\": 0,\n          \"overChargeAmount\": null,\n          \"containerFeeAmount\": null,\n          \"dispensingFeeAmount\": null,\n          \"professionalFeeAmount\": null,\n          \"varianceAmount\": null,\n          \"currency\": \"USD\"\n        },\n        \"consumable\": [],\n        \"laboratory\": [],\n        \"toothDetail\": [],\n        \"dentalLaboratory\": [],\n        \"optometry\": [],\n        \"message\": [],\n        \"totalValues\": {\n          \"grossAmount\": 5000,\n          \"nettAmount\": 5000,\n          \"receiptAmount\": null,\n          \"levyAmount\": null,\n          \"discountAmount\": null,\n          \"genericSurchargeAmount\": null,\n          \"patientPayAmount\": 0,\n          \"overChargeAmount\": null,\n          \"containerFeeAmount\": null,\n          \"dispensingFeeAmount\": null,\n          \"professionalFeeAmount\": null,\n          \"varianceAmount\": null,\n          \"currency\": \"USD\"\n        }\n      }\n    ]\n  }\n}"
+                },
+                "url": {
+                  "raw": "https://nexus.peek.health263.co.zw/api/claim/process",
+                  "protocol": "https",
+                  "host": [
+                    "nexus",
+                    "peek",
+                    "health263",
+                    "co",
+                    "zw"
+                  ],
+                  "path": [
+                    "api",
+                    "claim",
+                    "process"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"headers\": {\n    \"Content-Type\": [\n      \"application/json\"\n    ]\n  },\n  \"body\": {\n    \"data\": {\n      \"response\": {\n        \"transactionResponse\": {\n          \"type\": \"CR\",\n          \"number\": \"VB11LDJKVCNB1WMQSXP5W5ZSZ\",\n          \"dateTime\": \"20260417002718\",\n          \"timeZone\": \"Africa/Harare\"\n        },\n        \"member\": {\n          \"medicalSchemeNumber\": \"14461708\",\n          \"medicalSchemeName\": \"First Mutual Health\",\n          \"medicalSchemePlan\": null,\n          \"medicalSchemeOption\": null,\n          \"personal\": null\n        },\n        \"claimHeaderResponse\": {\n          \"whomToPay\": null,\n          \"responseCode\": \"P\",\n          \"referenceNumber\": null,\n          \"authorisationNumber\": null,\n          \"batchNumber\": null,\n          \"batchDate\": null,\n          \"funderBatchNumber\": null,\n          \"message\": [\n            {\n              \"type\": \"I\",\n              \"code\": \"NX0950\",\n              \"description\": \"Transaction processed in test environment\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": \"NX1210\",\n              \"description\": \"Biometric matched to beneficiary\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": \"98\",\n              \"description\": \"Transaction received in test environment\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": \"130\",\n              \"description\": \"Biometric matched to beneficiary\"\n            }\n          ],\n          \"totalValues\": {\n            \"grossAmount\": 5000,\n            \"nettAmount\": 2295,\n            \"receiptAmount\": 0,\n            \"levyAmount\": 0,\n            \"discountAmount\": 0,\n            \"genericSurchargeAmount\": 0,\n            \"patientPayAmount\": 2705,\n            \"overChargeAmount\": 0,\n            \"containerFeeAmount\": 0,\n            \"dispensingFeeAmount\": 0,\n            \"professionalFeeAmount\": 0,\n            \"varianceAmount\": 0,\n            \"currency\": \"USD\"\n          }\n        },\n        \"serviceResponse\": [\n          {\n            \"number\": 1,\n            \"benefitCode\": \"UNK\",\n            \"benefitDescription\": null,\n            \"secondaryCode\": \"90051\",\n            \"authorisationNumber\": null,\n            \"identifier\": 1048576,\n            \"whomToPay\": null,\n            \"subTotalValues\": {\n              \"grossAmount\": 5000,\n              \"nettAmount\": 2295,\n              \"receiptAmount\": 0,\n              \"levyAmount\": 0,\n              \"discountAmount\": 0,\n              \"genericSurchargeAmount\": 0,\n              \"patientPayAmount\": 2705,\n              \"overChargeAmount\": 0,\n              \"containerFeeAmount\": 0,\n              \"dispensingFeeAmount\": 0,\n              \"professionalFeeAmount\": 0,\n              \"varianceAmount\": 0,\n              \"currency\": \"USD\"\n            },\n            \"consumableResponse\": [],\n            \"dentalLaboratoryResponse\": [],\n            \"optometryResponse\": [],\n            \"message\": [\n              {\n                \"type\": \"W\",\n                \"code\": \"6\",\n                \"description\": \"AMOUNT CLAIMED EXCEEDS TARIFF AMOUNT\"\n              }\n            ],\n            \"totalValues\": {\n              \"grossAmount\": 5000,\n              \"nettAmount\": 2295,\n              \"receiptAmount\": 0,\n              \"levyAmount\": 0,\n              \"discountAmount\": 0,\n              \"genericSurchargeAmount\": 0,\n              \"patientPayAmount\": 2705,\n              \"overChargeAmount\": 0,\n              \"containerFeeAmount\": 0,\n              \"dispensingFeeAmount\": 0,\n              \"professionalFeeAmount\": 0,\n              \"varianceAmount\": 0,\n              \"currency\": \"USD\"\n            }\n          }\n        ],\n        \"message\": [\n          {\n            \"type\": \"I\",\n            \"code\": \"APID\",\n            \"description\": \"07EA0410-161B-4BB3-00A5-7E9DC5BDDB45\"\n          }\n        ]\n      }\n    },\n    \"messages\": []\n  },\n  \"statusCodeValue\": 200,\n  \"statusCode\": \"OK\"\n}"
+            },
+            {
+              "name": "Example \u2014 Docs/deferred D (filename Pended)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{access_token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"request\": {\n    \"transaction\": {\n      \"versionNumber\": \"2.1\",\n      \"type\": \"CL\",\n      \"number\": \"V8XBSMM3WQ2IBZICRTLLM1YE7\",\n      \"destinationCode\": \"QUESZWA\",\n      \"softwareIdentifier\": \"HMS263\",\n      \"originalSoftwareIdentifier\": null,\n      \"dateTime\": \"20260113145920\",\n      \"transactionLink\": null,\n      \"testClaimIndicator\": \"Y\",\n      \"countryISOCode\": \"ZW\",\n      \"timeZone\": \"Africa/Harare\"\n    },\n    \"provider\": {\n      \"role\": \"SP\",\n      \"practiceNumber\": \"09490\",\n      \"groupPracticeNumber\": null,\n      \"practiceName\": \"Ponai Medical Centre ( Avondale)\",\n      \"contact\": null,\n      \"country\": null\n    },\n    \"member\": {\n      \"medicalSchemeNumber\": \"000804\",\n      \"medicalSchemeName\": \"Quest Vitality\",\n      \"medicalSchemePlan\": null,\n      \"medicalSchemeOption\": null,\n      \"personal\": null\n    },\n    \"patient\": {\n      \"dependantCode\": \"00\",\n      \"newBornIndicator\": \"N\",\n      \"personal\": {\n        \"title\": null,\n        \"surname\": \"ZUNZANYIKA\",\n        \"firstName\": \"RUMBIDZAI\",\n        \"initials\": \"R\",\n        \"gender\": \"F\",\n        \"idNumber\": \"29264717Z70\",\n        \"idType\": null,\n        \"dateOfBirth\": \"19900505\"\n      },\n      \"biometricData\": null\n    },\n    \"claimHeader\": {\n      \"claimNumber\": \"quest017\",\n      \"claimDateTime\": \"20260113145920\",\n      \"totalServices\": 1,\n      \"totalConsumables\": 0,\n      \"whomToPay\": \"P\",\n      \"inHospitalIndicator\": \"N\",\n      \"mvaIndicator\": null,\n      \"iodIndicator\": null,\n      \"accidentIndicator\": null,\n      \"emergencyIndicator\": null,\n      \"dateOfAccident\": null,\n      \"wcaNo\": null,\n      \"batchNumber\": null,\n      \"batchDateTime\": null,\n      \"authorisation\": [\n        {\n          \"preAuthorisationNumber\": \"BIOBYPASS\",\n          \"authorisationNumber\": \"WRKFW\",\n          \"authorisationDate\": \"20260113\"\n        }\n      ],\n      \"admission\": null,\n      \"discharge\": null,\n      \"message\": [],\n      \"totalValues\": {\n        \"grossAmount\": 2000,\n        \"nettAmount\": null,\n        \"receiptAmount\": null,\n        \"levyAmount\": null,\n        \"discountAmount\": null,\n        \"genericSurchargeAmount\": null,\n        \"patientPayAmount\": 0,\n        \"overChargeAmount\": null,\n        \"containerFeeAmount\": null,\n        \"dispensingFeeAmount\": null,\n        \"professionalFeeAmount\": null,\n        \"varianceAmount\": null,\n        \"currency\": \"USD\"\n      }\n    },\n    \"service\": [\n      {\n        \"type\": \"T\",\n        \"number\": 1,\n        \"codeSet\": \"OTHER\",\n        \"code\": \"90050\",\n        \"codeDescription\": \"Initial consultation at rooms\",\n        \"chargeableUnit\": \"U\",\n        \"chargeableQuantity\": 100,\n        \"sectionType\": null,\n        \"serviceStartDateTime\": \"20260113141900\",\n        \"serviceEndDateTime\": \"20260113141900\",\n        \"externalReferenceNumber\": null,\n        \"benefitCode\": null,\n        \"benefitDescription\": null,\n        \"numberOfConsumables\": 0,\n        \"identifier\": 1048576,\n        \"numberOfLaboratoryRecords\": 0,\n        \"numberOfToothRecords\": 0,\n        \"numberOfDentalLaboratoryRecords\": 0,\n        \"numberOfOptometryRecords\": 0,\n        \"whomToPay\": \"P\",\n        \"updateIndicator\": null,\n        \"authorisation\": [],\n        \"procedure\": [],\n        \"provider\": [],\n        \"diagnosis\": [\n          {\n            \"stage\": \"P\",\n            \"codeSet\": \"ICD\",\n            \"code\": \"R51\"\n          }\n        ],\n        \"subTotalValues\": {\n          \"grossAmount\": 2000,\n          \"nettAmount\": 2000,\n          \"receiptAmount\": null,\n          \"levyAmount\": null,\n          \"discountAmount\": null,\n          \"genericSurchargeAmount\": null,\n          \"patientPayAmount\": 0,\n          \"overChargeAmount\": null,\n          \"containerFeeAmount\": null,\n          \"dispensingFeeAmount\": null,\n          \"professionalFeeAmount\": null,\n          \"varianceAmount\": null,\n          \"currency\": \"USD\"\n        },\n        \"consumable\": [],\n        \"laboratory\": [],\n        \"toothDetail\": [],\n        \"dentalLaboratory\": [],\n        \"optometry\": [],\n        \"message\": [],\n        \"totalValues\": {\n          \"grossAmount\": 2000,\n          \"nettAmount\": 2000,\n          \"receiptAmount\": null,\n          \"levyAmount\": null,\n          \"discountAmount\": null,\n          \"genericSurchargeAmount\": null,\n          \"patientPayAmount\": 0,\n          \"overChargeAmount\": null,\n          \"containerFeeAmount\": null,\n          \"dispensingFeeAmount\": null,\n          \"professionalFeeAmount\": null,\n          \"varianceAmount\": null,\n          \"currency\": \"USD\"\n        }\n      }\n    ],\n    \"authToken\": \"\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "https://nexus.peek.health263.co.zw/api/claim/process",
+                  "protocol": "https",
+                  "host": [
+                    "nexus",
+                    "peek",
+                    "health263",
+                    "co",
+                    "zw"
+                  ],
+                  "path": [
+                    "api",
+                    "claim",
+                    "process"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"headers\": {\n    \"Content-Type\": [\n      \"application/json\"\n    ]\n  },\n  \"body\": {\n    \"data\": {\n      \"response\": {\n        \"transactionResponse\": {\n          \"type\": \"CR\",\n          \"number\": \"V8XBSMM3WQ2IBZICRTLLM1YE7\",\n          \"dateTime\": \"20260113145921\",\n          \"timeZone\": \"Africa/Harare\"\n        },\n        \"member\": {\n          \"medicalSchemeNumber\": \"000804\",\n          \"medicalSchemeName\": \"Quest Vitality\",\n          \"medicalSchemePlan\": null,\n          \"medicalSchemeOption\": null,\n          \"personal\": null\n        },\n        \"claimHeaderResponse\": {\n          \"whomToPay\": \"P\",\n          \"responseCode\": \"D\",\n          \"referenceNumber\": \"1591\",\n          \"authorisationNumber\": \"1:12\",\n          \"batchNumber\": null,\n          \"batchDate\": null,\n          \"funderBatchNumber\": null,\n          \"message\": [\n            {\n              \"type\": \"I\",\n              \"code\": \"NX98\",\n              \"description\": \"Transaction processed in test environment\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": null,\n              \"description\": \"Claim submitted and will be processed further. No Award and shortfal details available before processing\"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": null,\n              \"description\": \"Claim not ready for processing \"\n            },\n            {\n              \"type\": \"I\",\n              \"code\": \"NX401\",\n              \"description\": \"Please link the prescription and do not submit a paper claim to true for this claim\"\n            }\n          ],\n          \"totalValues\": {\n            \"grossAmount\": 0,\n            \"nettAmount\": 0,\n            \"receiptAmount\": null,\n            \"levyAmount\": null,\n            \"discountAmount\": null,\n            \"genericSurchargeAmount\": null,\n            \"patientPayAmount\": 0,\n            \"overChargeAmount\": null,\n            \"containerFeeAmount\": null,\n            \"dispensingFeeAmount\": null,\n            \"professionalFeeAmount\": null,\n            \"varianceAmount\": null,\n            \"currency\": \"USD\"\n          }\n        },\n        \"serviceResponse\": [\n          {\n            \"number\": 1,\n            \"benefitCode\": null,\n            \"benefitDescription\": null,\n            \"authorisationNumber\": null,\n            \"identifier\": 1048576,\n            \"whomToPay\": \"P\",\n            \"subTotalValues\": {\n              \"grossAmount\": 0,\n              \"nettAmount\": 0,\n              \"receiptAmount\": null,\n              \"levyAmount\": null,\n              \"discountAmount\": null,\n              \"genericSurchargeAmount\": null,\n              \"patientPayAmount\": null,\n              \"overChargeAmount\": null,\n              \"containerFeeAmount\": null,\n              \"dispensingFeeAmount\": null,\n              \"professionalFeeAmount\": null,\n              \"varianceAmount\": null,\n              \"currency\": \"USD\"\n            },\n            \"consumableResponse\": [],\n            \"dentalLaboratoryResponse\": [],\n            \"optometryResponse\": [],\n            \"message\": [],\n            \"totalValues\": {\n              \"grossAmount\": 0,\n              \"nettAmount\": 0,\n              \"receiptAmount\": null,\n              \"levyAmount\": null,\n              \"discountAmount\": null,\n              \"genericSurchargeAmount\": null,\n              \"patientPayAmount\": null,\n              \"overChargeAmount\": null,\n              \"containerFeeAmount\": null,\n              \"dispensingFeeAmount\": null,\n              \"professionalFeeAmount\": null,\n              \"varianceAmount\": null,\n              \"currency\": \"USD\"\n            }\n          }\n        ],\n        \"message\": [\n          {\n            \"type\": \"I\",\n            \"code\": null,\n            \"description\": \"Claim submitted. Claim No: 1:12,  Details Lines: 1\"\n          }\n        ]\n      }\n    },\n    \"messages\": []\n  },\n  \"statusCode\": \"OK\",\n  \"statusCodeValue\": 200\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Claim documents",
+      "item": [
+        {
+          "name": "Upload claim documents (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Cookie",
+                "value": "JSESSIONID={{optional_jsessionid}}",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "payload",
+                  "description": "application/json metadata",
+                  "type": "text",
+                  "contentType": "application/json",
+                  "value": "{\"claimNumber\": \"{{claim_number_documents}}\", \"funderCode\": \"{{funder_code_documents}}\", \"providerNumber\": \"{{provider_number_documents}}\", \"memberNumber\": \"{{member_number_documents}}\", \"memberSuffix\": \"01\", \"documents\": [{\"originalFileName\": \"prescription.pdf\", \"mimeType\": \"application/pdf\", \"createdBy\": \"ray\", \"documentType\": \"PRESCRIPTION\", \"transactionId\": \"TX-001\", \"createdAtIso\": \"2025-10-06T09:30:00\", \"processedAtIso\": \"2025-10-06T10:00:00\", \"correlationId\": \"corr-abc-001\", \"extraMetadataJson\": \"{\\\"note\\\":\\\"uploaded after funder response\\\"}\"}]}"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "description": "Attach prescription PDF (or leave empty and use Postman file picker)",
+                  "value": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/api/v1/claim/{{claim_ref_documents}}/documents",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "claim",
+                "{{claim_ref_documents}}",
+                "documents"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "SOAP reference",
+      "item": [
+        {
+          "name": "Download ZMF WSDL",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/xml"
+              }
+            ],
+            "url": {
+              "raw": "{{nexus_base_url}}/ws/zmf_2_2.wsdl",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "ws",
+                "zmf_2_2.wsdl"
+              ]
+            },
+            "description": "PDF \u00a7 CLAIM XML \u2014 fetch WSDL for SOAP/XML integration."
+          },
+          "response": []
+        },
+        {
+          "name": "SOAP claim endpoint (placeholder)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "{{soap_action}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<!-- Build SOAP envelope per WSDL / NH263 SOAP pack. POST {{nexus_base_url}}/ws -->"
+            },
+            "url": {
+              "raw": "{{nexus_base_url}}/ws",
+              "host": [
+                "{{nexus_base_url}}"
+              ],
+              "path": [
+                "ws"
+              ]
+            },
+            "description": "Alternate track to REST. PDF references vendor SOAP auth snippet \u2014 do not paste production secrets here."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "iams_base_url",
+      "value": "https://iams.peek.health263.co.zw"
+    },
+    {
+      "key": "nexus_base_url",
+      "value": "https://nexus.peek.health263.co.zw"
+    },
+    {
+      "key": "oauth_alt_base_url",
+      "value": "https://devbox.ndawana.tech"
+    },
+    {
+      "key": "nexus_org",
+      "value": "MARS"
+    },
+    {
+      "key": "vendor_code",
+      "value": "MARS"
+    },
+    {
+      "key": "oauth_scope",
+      "value": "openid nexus-web nexus-access email profile groups roles"
+    },
+    {
+      "key": "basic_auth_token",
+      "value": ""
+    },
+    {
+      "key": "oauth_client_id",
+      "value": ""
+    },
+    {
+      "key": "oauth_client_secret",
+      "value": ""
+    },
+    {
+      "key": "oauth_username",
+      "value": ""
+    },
+    {
+      "key": "oauth_password",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "hint_claim_process_url",
+      "value": "https://nexus.peek.health263.co.zw/api/claim/process"
+    },
+    {
+      "key": "hint_documents_url_pattern",
+      "value": "https://nexus.peek.health263.co.zw/api/v1/claim/{claimRef}/documents"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const url = pm.request.url ? pm.request.url.toString() : '';",
+          "if (!url.includes('/api/')) { return; }",
+          "const org = pm.environment.get('nexus_org')",
+          "    || pm.collectionVariables.get('nexus_org')",
+          "    || pm.collectionVariables.get('vendor_code')",
+          "    || 'MARS';",
+          "pm.request.headers.upsert({ key: 'X-Nexus-Org', value: org });"
+        ]
+      }
+    }
+  ]
+}

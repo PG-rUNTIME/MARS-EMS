@@ -12,7 +12,7 @@ from app.integrations.health263 import health263_client
 from app.models.claim import Claim
 from app.models.incident import Incident
 from app.models.user import User
-from app.schemas.claim import ClaimOut, ClaimStatsOut, CreateClaimRequest, UpdateClaimStatusRequest
+from app.schemas.claim import ClaimOut, ClaimStatsOut, CreateClaimRequest, UpdateClaimRequest, UpdateClaimStatusRequest
 
 router = APIRouter()
 
@@ -170,6 +170,47 @@ async def get_claim(
     db: AsyncSession = Depends(get_db),
 ):
     claim = await _get_or_404(claim_id, current_user.tenant_id, db)
+    return ClaimOut.from_orm(claim)
+
+
+@router.patch("/{claim_id}", response_model=ClaimOut)
+async def update_claim(
+    claim_id: str,
+    body: UpdateClaimRequest,
+    current_user=RequireClaimsWrite,
+    db: AsyncSession = Depends(get_db),
+):
+    claim = await _get_or_404(claim_id, current_user.tenant_id, db)
+    updates = body.model_dump(exclude_unset=True)
+
+    field_map = {
+        "patientName": "patient_name",
+        "membershipNumber": "membership_number",
+        "provider": "provider",
+        "amount": "amount",
+        "notes": "notes",
+        "preauthCode": "preauth_code",
+        "documents": "documents",
+    }
+    changes = []
+    for api_field, model_field in field_map.items():
+        if api_field in updates:
+            old_value = getattr(claim, model_field)
+            new_value = updates[api_field]
+            if old_value != new_value:
+                changes.append(f"{api_field}: {old_value} → {new_value}")
+                setattr(claim, model_field, new_value)
+
+    if changes:
+        claim.audit_log = (claim.audit_log or []) + [{
+            "time": _now_iso(),
+            "action": "Claim updated",
+            "user": current_user.name,
+            "notes": "; ".join(changes),
+        }]
+
+    await db.commit()
+    await db.refresh(claim)
     return ClaimOut.from_orm(claim)
 
 

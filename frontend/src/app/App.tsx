@@ -21,6 +21,7 @@ const InventoryApprovals = lazy(() => import('@/app/components/modules/Inventory
 const InventoryPurchaseRequests = lazy(() => import('@/app/components/modules/InventoryPurchaseRequests').then(m => ({ default: m.InventoryPurchaseRequests })));
 const InventorySupervisorDecisions = lazy(() => import('@/app/components/modules/InventorySupervisorDecisions').then(m => ({ default: m.InventorySupervisorDecisions })));
 const Claims = lazy(() => import('@/app/components/modules/Claims').then(m => ({ default: m.Claims })));
+const ClaimsHub = lazy(() => import('@/app/components/modules/claims-processing/ClaimsHub').then(m => ({ default: m.ClaimsHub })));
 const Documents = lazy(() => import('@/app/components/modules/Documents').then(m => ({ default: m.Documents })));
 const Digitization = lazy(() => import('@/app/components/modules/Digitization').then(m => ({ default: m.Digitization })));
 const AIInsights = lazy(() => import('@/app/components/modules/AIInsights').then(m => ({ default: m.AIInsights })));
@@ -145,6 +146,8 @@ function AppRoutes() {
 
         {/* Claims */}
         <Route path="claims" element={<ProtectedRoute module="claims"><Suspense fallback={<LoadingFallback />}><Claims /></Suspense></ProtectedRoute>} />
+        <Route path="claims/list" element={<ProtectedRoute module="claims-list"><Suspense fallback={<LoadingFallback />}><ClaimsHub /></Suspense></ProtectedRoute>} />
+        <Route path="claims/intake" element={<ProtectedRoute module="claims-intake"><Suspense fallback={<LoadingFallback />}><ClaimsHub /></Suspense></ProtectedRoute>} />
         <Route path="documents" element={<ProtectedRoute module="documents"><Suspense fallback={<LoadingFallback />}><Documents /></Suspense></ProtectedRoute>} />
         <Route path="digitization" element={<ProtectedRoute module="digitization"><Suspense fallback={<LoadingFallback />}><Digitization /></Suspense></ProtectedRoute>} />
 

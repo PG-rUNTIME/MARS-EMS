@@ -1,0 +1,10 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+# Legacy Node API SQLite (optional local artifact)
+mars_claims.db
+.env*
+!.env.example

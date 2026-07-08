@@ -1,0 +1,378 @@
+{
+  "info": {
+    "_postman_id": "8c1f3e4a-7b2d-4abc-9def-1234567890ab",
+    "name": "MARS NH263 Integration",
+    "description": "Tests the NH263 routes exposed by the MARS backend.\n\n**Run order**\n1. Setup → Auth: Login (saves MARS JWT to `{{token}}`)\n2. NH263 → Get Token (saves NH263 OAuth token to `{{nh263_access_token}}`)\n3. NH263 → Member Lookup / Claim Process / Claim with Lookup\n\n**Prerequisites:** `NH263_*` variables in `backend/.env` (see `backend/integrations/nh263/README.md`).\n\nAll NH263 routes require `Authorization: Bearer {{token}}` (MARS JWT).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [],
+  "item": [
+    {
+      "name": "Setup",
+      "description": "Health check and MARS login.",
+      "item": [
+        {
+          "name": "Health: API Root",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/",
+              "host": ["{{base_url}}"],
+              "path": ["api", ""]
+            },
+            "description": "Sanity-check that the backend is up."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auth: Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Logs in with the seeded admin user. Saves the MARS JWT to `{{token}}` for collection Bearer auth."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.have.property('token');",
+                  "pm.environment.set('token', data.token);",
+                  "console.log('Saved MARS JWT to {{token}}');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NH263",
+      "description": "NH263 proxy endpoints (require MARS JWT + configured NH263_* env).",
+      "item": [
+        {
+          "name": "Get Token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/nh263/token",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "token"]
+            },
+            "description": "Returns the cached NH263 OAuth access token from the MARS backend.\n\nResponse fields: `accessToken`, `tokenType`, `expiresIn`, `scope`, `cached`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.have.property('accessToken');",
+                  "pm.expect(data).to.have.property('tokenType');",
+                  "pm.expect(data).to.have.property('cached');",
+                  "pm.environment.set('nh263_access_token', data.accessToken);",
+                  "console.log('Saved NH263 token to {{nh263_access_token}} (cached=' + data.cached + ')');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Token (force refresh)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/nh263/token?refresh=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "token"],
+              "query": [
+                { "key": "refresh", "value": "true" }
+              ]
+            },
+            "description": "Bypasses the token cache and fetches a fresh NH263 OAuth token from IAM."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.have.property('accessToken');",
+                  "pm.expect(data.cached).to.eql(false);",
+                  "pm.environment.set('nh263_access_token', data.accessToken);",
+                  "console.log('Refreshed NH263 token (expiresIn=' + data.expiresIn + ')');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Token (POST refresh)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/nh263/token",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "token"]
+            },
+            "description": "Same as force refresh via query string, using POST body `{\"refresh\": true}`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.cached).to.eql(false);",
+                  "pm.environment.set('nh263_access_token', data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member Lookup",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberNumber\": \"{{member_number}}\",\n  \"memberSuffix\": \"{{member_suffix}}\",\n  \"fundCode\": \"{{fund_code}}\",\n  \"lookupBy\": \"MEMBER_NUMBER\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/nh263/members/lookup",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "members", "lookup"]
+            },
+            "description": "POST /api/nh263/members/lookup — proxies to NH263 `POST /api/member/lookup`. Returns the raw NH263 JSON."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim Process",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transaction\": {\n    \"versionNumber\": \"2.1\",\n    \"type\": \"CL\",\n    \"number\": \"TX-{{$timestamp}}\",\n    \"destinationCode\": \"\",\n    \"softwareIdentifier\": \"MARS\",\n    \"dateTime\": \"20260526120000\",\n    \"testClaimIndicator\": \"Y\",\n    \"countryISOCode\": \"ZW\"\n  },\n  \"provider\": {\n    \"role\": \"SP\",\n    \"practiceNumber\": \"PN-1\",\n    \"practiceName\": \"MARS Ambulance\"\n  },\n  \"member\": {\n    \"medicalSchemeNumber\": \"{{member_number}}\",\n    \"medicalSchemeName\": \"{{fund_code}}\"\n  },\n  \"patient\": {\n    \"dependantCode\": \"{{member_suffix}}\",\n    \"newBornIndicator\": \"N\",\n    \"personal\": {\n      \"title\": \"MR.\",\n      \"surname\": \"Doe\",\n      \"firstName\": \"John\",\n      \"Gender\": \"M\",\n      \"idNumber\": \"\",\n      \"dateOfBirth\": \"19800101\"\n    }\n  },\n  \"claimHeader\": {\n    \"claimNumber\": \"CLM-{{$randomInt}}\",\n    \"claimDateTime\": \"20260526120000\",\n    \"totalServices\": 0,\n    \"totalConsumables\": 0,\n    \"whomToPay\": \"P\",\n    \"inHospitalIndicator\": \"N\",\n    \"authorisation\": [],\n    \"message\": [],\n    \"totalValues\": {\n      \"grossAmount\": 0,\n      \"NettAmount\": 0,\n      \"patientPayAmount\": 0,\n      \"settledAmount\": 0\n    }\n  },\n  \"service\": []\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/nh263/claims/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "claims", "process"]
+            },
+            "description": "POST /api/nh263/claims/process — submits a claim payload. The backend wraps it as `{\"request\": ...}` and sets `authToken` from env if missing."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim Process with Lookup",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberNumber\": \"{{member_number}}\",\n  \"memberSuffix\": \"{{member_suffix}}\",\n  \"fundCode\": \"{{fund_code}}\",\n  \"claim\": {\n    \"transaction\": {\n      \"versionNumber\": \"2.1\",\n      \"type\": \"CL\",\n      \"number\": \"TX-{{$timestamp}}\",\n      \"softwareIdentifier\": \"MARS\",\n      \"dateTime\": \"20260526120000\",\n      \"testClaimIndicator\": \"Y\",\n      \"countryISOCode\": \"ZW\"\n    },\n    \"provider\": {\n      \"role\": \"SP\",\n      \"practiceNumber\": \"PN-1\",\n      \"practiceName\": \"MARS Ambulance\"\n    },\n    \"claimHeader\": {\n      \"claimNumber\": \"CLM-{{$randomInt}}\",\n      \"claimDateTime\": \"20260526120000\",\n      \"totalServices\": 0,\n      \"totalConsumables\": 0,\n      \"whomToPay\": \"P\",\n      \"inHospitalIndicator\": \"N\",\n      \"authorisation\": [],\n      \"message\": [],\n      \"totalValues\": {\n        \"grossAmount\": 0,\n        \"NettAmount\": 0,\n        \"patientPayAmount\": 0,\n        \"settledAmount\": 0\n      }\n    },\n    \"service\": []\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/nh263/claims/process-with-lookup",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "claims", "process-with-lookup"]
+            },
+            "description": "POST /api/nh263/claims/process-with-lookup — member lookup first, merge into claim, then submit.\n\nResponse: `member`, `claim`, `submittedPayload`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.have.property('member');",
+                  "pm.expect(data).to.have.property('claim');",
+                  "pm.expect(data).to.have.property('submittedPayload');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative tests",
+      "description": "Validation and auth edge cases.",
+      "item": [
+        {
+          "name": "Token without JWT",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/nh263/token",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "token"]
+            },
+            "description": "Missing Authorization header should return 401."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member Lookup without memberNumber",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": {
+              "raw": "{{base_url}}/api/nh263/members/lookup",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "members", "lookup"]
+            },
+            "description": "Missing memberNumber should return 400."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member Lookup without JWT",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberNumber\": \"{{member_number}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/nh263/members/lookup",
+              "host": ["{{base_url}}"],
+              "path": ["api", "nh263", "members", "lookup"]
+            },
+            "description": "Missing Authorization header should return 401."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

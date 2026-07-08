@@ -1,0 +1,529 @@
+{
+  "info": {
+    "_postman_id": "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f70",
+    "name": "MARS Dispatcher Integration",
+    "description": "Tests the MARS EMS dispatcher integration on the claims platform.\n\n**Run order**\n1. Setup → Auth: Login (saves `{{token}}`)\n2. Webhooks → ticket.raised (signed) — creates claim draft\n3. Webhooks → ticket.closed (signed) — enriches claim\n4. Dispatcher → Ticket claims / Claim detail / Events audit\n\n**Prerequisites:** `MARS_WEBHOOK_SECRET` in `backend/.env` (must match mars-ems `CLAIMS_WEBHOOK_SECRET`).\n\nWebhook folder requests auto-sign via pre-request script using `{{webhook_secret}}`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [],
+  "item": [
+    {
+      "name": "Setup",
+      "description": "Login and integration health.",
+      "item": [
+        {
+          "name": "Health: API Root",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/",
+              "host": ["{{base_url}}"],
+              "path": ["api", ""]
+            },
+            "description": "Sanity-check that the claims backend is up."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auth: Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Logs in with the seeded admin user. Saves JWT to `{{token}}`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.have.property('token');",
+                  "pm.environment.set('token', data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dispatcher: Health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/integrations/dispatcher/health",
+              "host": ["{{base_url}}"],
+              "path": ["api", "integrations", "dispatcher", "health"]
+            },
+            "description": "Dispatcher module health + MARS EMS connectivity + webhook secret configured flag."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.service).to.eql('dispatcher-module');",
+                  "pm.test('Webhook secret configured', () => pm.expect(data.webhookConfigured).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "description": "Inbound MARS EMS webhooks (HMAC signed, no JWT). Pre-request script signs each request.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const secret = pm.environment.get('webhook_secret');",
+              "if (!secret) {",
+              "  throw new Error('Set webhook_secret in environment (must match MARS_WEBHOOK_SECRET)');",
+              "}",
+              "function uuid() {",
+              "  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {",
+              "    const r = (Math.random() * 16) | 0;",
+              "    const v = c === 'x' ? r : (r & 0x3) | 0x8;",
+              "    return v.toString(16);",
+              "  });",
+              "}",
+              "let template = pm.request.body ? pm.request.body.raw : '';",
+              "if (!template) { throw new Error('Webhook body is empty'); }",
+              "template = template.replace(/\\{\\{ticket_id\\}\\}/g, pm.environment.get('ticket_id') || 'INC-POSTMAN-001');",
+              "const payload = JSON.parse(template);",
+              "if (pm.info.requestName.includes('duplicate')) {",
+              "  const savedEventId = pm.environment.get('event_id');",
+              "  if (!savedEventId) { throw new Error('Run ticket.raised (signed) first to set event_id'); }",
+              "  payload.eventId = savedEventId;",
+              "} else {",
+              "  payload.eventId = uuid();",
+              "  pm.environment.set('event_id', payload.eventId);",
+              "}",
+              "// Compact JSON — must match mars-ems serialize_and_sign (no spaces)",
+              "const body = JSON.stringify(payload);",
+              "pm.request.body.update(body);",
+              "const ts = Math.floor(Date.now() / 1000).toString();",
+              "const sig = CryptoJS.HmacSHA256(ts + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+              "pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });",
+              "pm.request.headers.upsert({ key: 'X-MARS-Timestamp', value: ts });",
+              "pm.request.headers.upsert({ key: 'X-MARS-Signature', value: 'v1=' + sig });",
+              "pm.request.headers.upsert({ key: 'X-MARS-Event-ID', value: payload.eventId });"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "ticket.raised (signed)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"ticket.raised\",\n  \"schemaVersion\": \"1.0\",\n  \"occurredAt\": \"2026-07-06T08:00:00+00:00\",\n  \"tenantId\": \"mars\",\n  \"ticketId\": \"{{ticket_id}}\",\n  \"outcome\": null,\n  \"data\": {\n    \"ticket\": {\n      \"category\": \"emergency\",\n      \"type\": \"Medical\",\n      \"priority\": \"high\",\n      \"status\": \"incoming\",\n      \"callTime\": \"2026-07-06T08:00:00+00:00\",\n      \"pickup\": {\n        \"lat\": -17.8252,\n        \"lng\": 31.0335,\n        \"address\": \"Samora Machel Ave, Harare\"\n      }\n    },\n    \"patients\": [\n      {\n        \"patientNumber\": 1,\n        \"name\": \"Postman Test Patient\",\n        \"age\": 42,\n        \"gender\": \"female\",\n        \"payer\": {\n          \"paymentMethod\": \"medical_aid\",\n          \"medicalAidProviderName\": \"CIMAS\",\n          \"membershipNumber\": \"CIM-POSTMAN-001\",\n          \"preauthRequired\": true,\n          \"preauthCode\": \"PA-POSTMAN\"\n        }\n      }\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Simulates MARS EMS ticket.raised delivery. Expect 201 on first delivery."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.success).to.be.true;",
+                  "pm.expect(data.duplicate).to.be.false;",
+                  "pm.expect(data.claims).to.be.an('array').that.is.not.empty;",
+                  "pm.environment.set('claim_id', data.claims[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ticket.raised (duplicate)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"ticket.raised\",\n  \"schemaVersion\": \"1.0\",\n  \"occurredAt\": \"2026-07-06T08:00:00+00:00\",\n  \"tenantId\": \"mars\",\n  \"ticketId\": \"{{ticket_id}}\",\n  \"outcome\": null,\n  \"data\": {\n    \"ticket\": {\n      \"category\": \"emergency\",\n      \"type\": \"Medical\",\n      \"priority\": \"high\",\n      \"status\": \"incoming\",\n      \"callTime\": \"2026-07-06T08:00:00+00:00\",\n      \"pickup\": {\n        \"lat\": -17.8252,\n        \"lng\": 31.0335,\n        \"address\": \"Samora Machel Ave, Harare\"\n      }\n    },\n    \"patients\": [\n      {\n        \"patientNumber\": 1,\n        \"name\": \"Postman Test Patient\",\n        \"payer\": {\n          \"paymentMethod\": \"medical_aid\",\n          \"medicalAidProviderName\": \"CIMAS\",\n          \"membershipNumber\": \"CIM-POSTMAN-001\"\n        }\n      }\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Re-sends the same eventId as the prior ticket.raised. Pre-request script substitutes saved `{{event_id}}`. Expect 200 with duplicate=true."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.duplicate).to.be.true;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ticket.closed (signed)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"ticket.closed\",\n  \"schemaVersion\": \"1.0\",\n  \"occurredAt\": \"2026-07-06T10:15:00+00:00\",\n  \"tenantId\": \"mars\",\n  \"ticketId\": \"{{ticket_id}}\",\n  \"outcome\": \"completed\",\n  \"data\": {\n    \"ticket\": {\n      \"category\": \"emergency\",\n      \"type\": \"Medical\",\n      \"priority\": \"high\",\n      \"status\": \"completed\",\n      \"callTime\": \"2026-07-06T08:00:00+00:00\",\n      \"pickup\": {\n        \"lat\": -17.8252,\n        \"lng\": 31.0335,\n        \"address\": \"Samora Machel Ave, Harare\"\n      }\n    },\n    \"patients\": [\n      {\n        \"patientNumber\": 1,\n        \"name\": \"Postman Test Patient\",\n        \"payer\": {\n          \"paymentMethod\": \"medical_aid\",\n          \"medicalAidProviderName\": \"CIMAS\",\n          \"membershipNumber\": \"CIM-POSTMAN-001\",\n          \"preauthCode\": \"PA-POSTMAN\"\n        }\n      }\n    ],\n    \"closure\": {\n      \"outcome\": \"completed\",\n      \"closedAt\": \"2026-07-06T10:15:00+00:00\",\n      \"reason\": null\n    },\n    \"service\": {\n      \"ambulance\": {\n        \"id\": \"AMB-01\",\n        \"callSign\": \"HAR-1\",\n        \"vehicleType\": \"ALS\"\n      },\n      \"responseTime\": \"8 min\",\n      \"arrivalTime\": \"2026-07-06T08:12:00+00:00\",\n      \"departureTime\": \"2026-07-06T08:45:00+00:00\",\n      \"distance\": {\n        \"distanceKm\": 12.5,\n        \"manualReviewRequired\": false,\n        \"qualityReason\": null\n      }\n    },\n    \"billables\": {\n      \"interventions\": [\"IV Access\", \"Oxygen Administration\"],\n      \"medications\": [\"Morphine 5mg\"],\n      \"consumables\": [\n        { \"itemId\": \"1\", \"name\": \"Oxygen Mask\", \"quantity\": 1 }\n      ]\n    },\n    \"documents\": [\n      { \"documentId\": \"doc-001\", \"documentType\": \"call_sheet\" },\n      { \"documentId\": \"doc-002\", \"documentType\": \"patient_care_report\" }\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Simulates ticket.closed with service, billables, and documents. Run after ticket.raised."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.success).to.be.true;",
+                  "pm.expect(data.claims).to.be.an('array').that.is.not.empty;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ticket.closed cancelled (signed)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"ticket.closed\",\n  \"schemaVersion\": \"1.0\",\n  \"occurredAt\": \"2026-07-06T11:00:00+00:00\",\n  \"tenantId\": \"mars\",\n  \"ticketId\": \"INC-CANCEL-001\",\n  \"outcome\": \"cancelled\",\n  \"data\": {\n    \"ticket\": {\n      \"category\": \"emergency\",\n      \"type\": \"Medical\",\n      \"priority\": \"medium\",\n      \"status\": \"cancelled\",\n      \"callTime\": \"2026-07-06T09:00:00+00:00\",\n      \"pickup\": { \"address\": \"Borrowdale, Harare\" }\n    },\n    \"patients\": [\n      {\n        \"patientNumber\": 1,\n        \"name\": \"Cancelled Ticket Patient\",\n        \"payer\": { \"paymentMethod\": \"cash\" }\n      }\n    ],\n    \"closure\": {\n      \"outcome\": \"cancelled\",\n      \"closedAt\": \"2026-07-06T11:00:00+00:00\",\n      \"reason\": \"Patient refused transport\"\n    },\n    \"service\": {\n      \"distance\": {\n        \"distanceKm\": null,\n        \"manualReviewRequired\": true,\n        \"qualityReason\": \"missing_closure_time\"\n      }\n    },\n    \"billables\": {\n      \"interventions\": [],\n      \"medications\": [],\n      \"consumables\": []\n    },\n    \"documents\": []\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Cancelled ticket with empty billables and manual-review distance. Uses ticket INC-CANCEL-001."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.success).to.be.true;"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dispatcher",
+      "description": "JWT-protected read APIs for claims enriched with dispatcher webhook context.",
+      "item": [
+        {
+          "name": "List claims by ticket",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/claims?incidentId={{ticket_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "claims"],
+              "query": [
+                { "key": "incidentId", "value": "{{ticket_id}}" }
+              ]
+            },
+            "description": "Standard claims list filtered by incident/ticket id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.be.an('array');",
+                  "if (data.length > 0 && !pm.environment.get('claim_id')) {",
+                  "  pm.environment.set('claim_id', data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ticket claims + webhook history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/integrations/dispatcher/tickets/{{ticket_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "integrations", "dispatcher", "tickets", "{{ticket_id}}"]
+            },
+            "description": "All claims for a ticket plus webhook event history and latest payload."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.ticketId).to.eql(pm.environment.get('ticket_id'));",
+                  "pm.expect(data.claims).to.be.an('array');",
+                  "pm.expect(data.events).to.be.an('array');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim detail + dispatcher context",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/integrations/dispatcher/claims/{{claim_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "integrations", "dispatcher", "claims", "{{claim_id}}"]
+            },
+            "description": "Single claim merged with latest dispatcher webhook payload (ticket, patients, billables, documents)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.have.property('dispatcher');",
+                  "pm.expect(data.dispatcher).to.have.property('rawPayload');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook audit log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/integrations/dispatcher/events?ticketId={{ticket_id}}&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "integrations", "dispatcher", "events"],
+              "query": [
+                { "key": "ticketId", "value": "{{ticket_id}}" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Processed inbound webhook events, optionally filtered by ticketId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data).to.be.an('array');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative tests",
+      "description": "Webhook auth failures (no JWT required).",
+      "item": [
+        {
+          "name": "Bad signature",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-MARS-Timestamp", "value": "1700000000" },
+              { "key": "X-MARS-Signature", "value": "v1=deadbeef" },
+              { "key": "X-MARS-Event-ID", "value": "00000000-0000-0000-0000-000000000001" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"00000000-0000-0000-0000-000000000001\",\n  \"eventType\": \"ticket.raised\",\n  \"schemaVersion\": \"1.0\",\n  \"occurredAt\": \"2026-07-06T08:00:00+00:00\",\n  \"tenantId\": \"mars\",\n  \"ticketId\": \"INC-BAD-SIG\",\n  \"outcome\": null,\n  \"data\": { \"ticket\": {}, \"patients\": [] }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Expect 401 — invalid HMAC signature."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stale timestamp",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"ticket.raised\",\n  \"schemaVersion\": \"1.0\",\n  \"occurredAt\": \"2020-01-01T00:00:00+00:00\",\n  \"tenantId\": \"mars\",\n  \"ticketId\": \"INC-STALE\",\n  \"outcome\": null,\n  \"data\": { \"ticket\": {}, \"patients\": [{\"patientNumber\": 1, \"name\": \"Stale\"}] }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Signs with a timestamp >300s in the past. Expect 401."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.environment.get('webhook_secret');",
+                  "const body = pm.request.body.raw;",
+                  "const ts = '1000000000';",
+                  "const sig = CryptoJS.HmacSHA256(ts + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-MARS-Timestamp', value: ts });",
+                  "pm.request.headers.upsert({ key: 'X-MARS-Signature', value: 'v1=' + sig });",
+                  "const payload = JSON.parse(body);",
+                  "pm.request.headers.upsert({ key: 'X-MARS-Event-ID', value: payload.eventId });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing webhook secret (server)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-MARS-Timestamp", "value": "1700000000" },
+              { "key": "X-MARS-Signature", "value": "v1=abc" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"ticket.raised\",\n  \"ticketId\": \"INC-NO-SECRET\",\n  \"data\": {}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/webhooks/mars",
+              "host": ["{{base_url}}"],
+              "path": ["api", "webhooks", "mars"]
+            },
+            "description": "Returns 401 when MARS_WEBHOOK_SECRET is unset on the server. Use to verify env config."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

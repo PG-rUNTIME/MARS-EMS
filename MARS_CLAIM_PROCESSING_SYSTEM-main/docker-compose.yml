@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mars
+      POSTGRES_USER: mars
+      POSTGRES_PASSWORD: mars
+    # Host port: pick a free port if 5434 is taken (avoid local Postgres on 5432).
+    ports:
+      - "5434:5432"
+    volumes:
+      - mars_pgdata:/var/lib/postgresql/data
+
+volumes:
+  mars_pgdata:

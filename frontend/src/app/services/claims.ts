@@ -1,5 +1,5 @@
 // Claims service — real API implementation
-import { apiGet, apiPost, apiPut } from './api';
+import { apiGet, apiPatch, apiPost, apiPut } from './api';
 
 export type ClaimStatus = 'draft' | 'submitted' | 'pending' | 'approved' | 'paid' | 'disputed' | 'rejected' | 'cancelled';
 
@@ -43,6 +43,16 @@ export interface CreateClaimData {
   currency?: string;
   preauthCode?: string;
   notes?: string;
+  documents?: string[];
+}
+
+export interface UpdateClaimData {
+  patientName?: string;
+  membershipNumber?: string;
+  provider?: string;
+  amount?: number;
+  notes?: string;
+  preauthCode?: string;
   documents?: string[];
 }
 
@@ -92,6 +102,16 @@ export async function createClaim(data: CreateClaimData): Promise<Claim> {
   const claim = await apiPost<Claim>('/claims', data);
   notifyListeners();
   return claim;
+}
+
+export async function updateClaim(id: string, data: UpdateClaimData): Promise<Claim | undefined> {
+  try {
+    const claim = await apiPatch<Claim>(`/claims/${id}`, data);
+    notifyListeners();
+    return claim;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function updateClaimStatus(id: string, status: ClaimStatus, notes?: string): Promise<Claim | undefined> {

@@ -1,0 +1,291 @@
+Request
+_______________________________________________________________________________________
+{
+  "request": {
+    "transaction": {
+      "versionNumber": "2.1",
+      "type": "CL",
+      "number": "V8XBSMM3WQ2IBZICRTLLM1YE7",
+      "destinationCode": "QUESZWA",
+      "softwareIdentifier": "HMS263",
+      "originalSoftwareIdentifier": null,
+      "dateTime": "20260113145920",
+      "transactionLink": null,
+      "testClaimIndicator": "Y",
+      "countryISOCode": "ZW",
+      "timeZone": "Africa/Harare"
+    },
+    "provider": {
+      "role": "SP",
+      "practiceNumber": "09490",
+      "groupPracticeNumber": null,
+      "practiceName": "Ponai Medical Centre ( Avondale)",
+      "contact": null,
+      "country": null
+    },
+    "member": {
+      "medicalSchemeNumber": "000804",
+      "medicalSchemeName": "Quest Vitality",
+      "medicalSchemePlan": null,
+      "medicalSchemeOption": null,
+      "personal": null
+    },
+    "patient": {
+      "dependantCode": "00",
+      "newBornIndicator": "N",
+      "personal": {
+        "title": null,
+        "surname": "ZUNZANYIKA",
+        "firstName": "RUMBIDZAI",
+        "initials": "R",
+        "gender": "F",
+        "idNumber": "29264717Z70",
+        "idType": null,
+        "dateOfBirth": "19900505"
+      },
+      "biometricData": null
+    },
+    "claimHeader": {
+      "claimNumber": "quest017",
+      "claimDateTime": "20260113145920",
+      "totalServices": 1,
+      "totalConsumables": 0,
+      "whomToPay": "P",
+      "inHospitalIndicator": "N",
+      "mvaIndicator": null,
+      "iodIndicator": null,
+      "accidentIndicator": null,
+      "emergencyIndicator": null,
+      "dateOfAccident": null,
+      "wcaNo": null,
+      "batchNumber": null,
+      "batchDateTime": null,
+      "authorisation": [
+        {
+          "preAuthorisationNumber": "BIOBYPASS",
+          "authorisationNumber": "WRKFW",
+          "authorisationDate": "20260113"
+        }
+      ],
+      "admission": null,
+      "discharge": null,
+      "message": [],
+      "totalValues": {
+        "grossAmount": 2000,
+        "nettAmount": null,
+        "receiptAmount": null,
+        "levyAmount": null,
+        "discountAmount": null,
+        "genericSurchargeAmount": null,
+        "patientPayAmount": 0,
+        "overChargeAmount": null,
+        "containerFeeAmount": null,
+        "dispensingFeeAmount": null,
+        "professionalFeeAmount": null,
+        "varianceAmount": null,
+        "currency": "USD"
+      }
+    },
+    "service": [
+      {
+        "type": "T",
+        "number": 1,
+        "codeSet": "OTHER",
+        "code": "90050",
+        "codeDescription": "Initial consultation at rooms",
+        "chargeableUnit": "U",
+        "chargeableQuantity": 100,
+        "sectionType": null,
+        "serviceStartDateTime": "20260113141900",
+        "serviceEndDateTime": "20260113141900",
+        "externalReferenceNumber": null,
+        "benefitCode": null,
+        "benefitDescription": null,
+        "numberOfConsumables": 0,
+        "identifier": 1048576,
+        "numberOfLaboratoryRecords": 0,
+        "numberOfToothRecords": 0,
+        "numberOfDentalLaboratoryRecords": 0,
+        "numberOfOptometryRecords": 0,
+        "whomToPay": "P",
+        "updateIndicator": null,
+        "authorisation": [],
+        "procedure": [],
+        "provider": [],
+        "diagnosis": [
+          {
+            "stage": "P",
+            "codeSet": "ICD",
+            "code": "R51"
+          }
+        ],
+        "subTotalValues": {
+          "grossAmount": 2000,
+          "nettAmount": 2000,
+          "receiptAmount": null,
+          "levyAmount": null,
+          "discountAmount": null,
+          "genericSurchargeAmount": null,
+          "patientPayAmount": 0,
+          "overChargeAmount": null,
+          "containerFeeAmount": null,
+          "dispensingFeeAmount": null,
+          "professionalFeeAmount": null,
+          "varianceAmount": null,
+          "currency": "USD"
+        },
+        "consumable": [],
+        "laboratory": [],
+        "toothDetail": [],
+        "dentalLaboratory": [],
+        "optometry": [],
+        "message": [],
+        "totalValues": {
+          "grossAmount": 2000,
+          "nettAmount": 2000,
+          "receiptAmount": null,
+          "levyAmount": null,
+          "discountAmount": null,
+          "genericSurchargeAmount": null,
+          "patientPayAmount": 0,
+          "overChargeAmount": null,
+          "containerFeeAmount": null,
+          "dispensingFeeAmount": null,
+          "professionalFeeAmount": null,
+          "varianceAmount": null,
+          "currency": "USD"
+        }
+      }
+    ],
+    "authToken": ""
+  }
+}
+__________________________________________________________________________
+Response
+__________________________________________________________________________
+{
+  "headers": {
+    "Content-Type": [
+      "application/json"
+    ]
+  },
+  "body": {
+    "data": {
+      "response": {
+        "transactionResponse": {
+          "type": "CR",
+          "number": "V8XBSMM3WQ2IBZICRTLLM1YE7",
+          "dateTime": "20260113145921",
+          "timeZone": "Africa/Harare"
+        },
+        "member": {
+          "medicalSchemeNumber": "000804",
+          "medicalSchemeName": "Quest Vitality",
+          "medicalSchemePlan": null,
+          "medicalSchemeOption": null,
+          "personal": null
+        },
+        "claimHeaderResponse": {
+          "whomToPay": "P",
+          "responseCode": "D",
+          "referenceNumber": "1591",
+          "authorisationNumber": "1:12",
+          "batchNumber": null,
+          "batchDate": null,
+          "funderBatchNumber": null,
+          "message": [
+            {
+              "type": "I",
+              "code": "NX98",
+              "description": "Transaction processed in test environment"
+            },
+            {
+              "type": "I",
+              "code": null,
+              "description": "Claim submitted and will be processed further. No Award and shortfal details available before processing"
+            },
+            {
+              "type": "I",
+              "code": null,
+              "description": "Claim not ready for processing "
+            },
+            {
+              "type": "I",
+              "code": "NX401",
+              "description": "Please link the prescription and do not submit a paper claim to true for this claim"
+            }
+          ],
+          "totalValues": {
+            "grossAmount": 0,
+            "nettAmount": 0,
+            "receiptAmount": null,
+            "levyAmount": null,
+            "discountAmount": null,
+            "genericSurchargeAmount": null,
+            "patientPayAmount": 0,
+            "overChargeAmount": null,
+            "containerFeeAmount": null,
+            "dispensingFeeAmount": null,
+            "professionalFeeAmount": null,
+            "varianceAmount": null,
+            "currency": "USD"
+          }
+        },
+        "serviceResponse": [
+          {
+            "number": 1,
+            "benefitCode": null,
+            "benefitDescription": null,
+            "authorisationNumber": null,
+            "identifier": 1048576,
+            "whomToPay": "P",
+            "subTotalValues": {
+              "grossAmount": 0,
+              "nettAmount": 0,
+              "receiptAmount": null,
+              "levyAmount": null,
+              "discountAmount": null,
+              "genericSurchargeAmount": null,
+              "patientPayAmount": null,
+              "overChargeAmount": null,
+              "containerFeeAmount": null,
+              "dispensingFeeAmount": null,
+              "professionalFeeAmount": null,
+              "varianceAmount": null,
+              "currency": "USD"
+            },
+            "consumableResponse": [],
+            "dentalLaboratoryResponse": [],
+            "optometryResponse": [],
+            "message": [],
+            "totalValues": {
+              "grossAmount": 0,
+              "nettAmount": 0,
+              "receiptAmount": null,
+              "levyAmount": null,
+              "discountAmount": null,
+              "genericSurchargeAmount": null,
+              "patientPayAmount": null,
+              "overChargeAmount": null,
+              "containerFeeAmount": null,
+              "dispensingFeeAmount": null,
+              "professionalFeeAmount": null,
+              "varianceAmount": null,
+              "currency": "USD"
+            }
+          }
+        ],
+        "message": [
+          {
+            "type": "I",
+            "code": null,
+            "description": "Claim submitted. Claim No: 1:12,  Details Lines: 1"
+          }
+        ]
+      }
+    },
+    "messages": []
+  },
+  "statusCode": "OK",
+  "statusCodeValue": 200
+}

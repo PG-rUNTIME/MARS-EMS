@@ -1,0 +1,5 @@
+{
+  "name": "MARS Claim Processing System",
+  "description": "A scalable, secure claim processing system with digital intake, OCR digitization, and automated tariff calculations.",
+  "requestFramePermissions": ["camera"]
+}

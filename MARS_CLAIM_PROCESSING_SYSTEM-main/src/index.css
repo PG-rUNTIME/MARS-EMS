@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* Brand — navy + crimson (enterprise login reference) */
+  --color-mars-navy: #0a1d37;
+  --color-mars-navy-deep: #071525;
+  --color-mars-blob: #3d141d;
+  --color-mars-accent: #c4263a;
+  --color-mars-accent-hover: #a01e2f;
+  --color-mars-canvas: #f1f5f9;
+  --color-mars-muted: #d1d5db;
+}
+
+@layer base {
+  body {
+    @apply antialiased text-gray-900 bg-mars-canvas;
+  }
+}

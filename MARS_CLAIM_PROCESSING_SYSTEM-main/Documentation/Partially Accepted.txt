@@ -1,0 +1,297 @@
+Request
+_______________________________________________________________________________________
+{
+  "request": {
+    "transaction": {
+      "versionNumber": "2.2",
+      "type": "CL",
+      "number": "VB11LDJKVCNB1WMQSXP5W5ZSZ",
+      "destinationCode": "FMGUZWA",
+      "softwareIdentifier": "HMS263",
+      "originalSoftwareIdentifier": null,
+      "dateTime": "20260417002718",
+      "transactionLink": null,
+      "testClaimIndicator": "Y",
+      "countryISOCode": "ZW",
+      "timeZone": "Africa/Harare"
+    },
+    "provider": {
+      "role": "SP",
+      "practiceNumber": "09490",
+      "groupPracticeNumber": null,
+      "practiceName": "Ponai Medical Centre ( Avondale)",
+      "contact": null,
+      "country": null
+    },
+    "member": {
+      "medicalSchemeNumber": "14461708",
+      "medicalSchemeName": "First Mutual Health",
+      "medicalSchemePlan": null,
+      "medicalSchemeOption": null,
+      "personal": null
+    },
+    "patient": {
+      "dependantCode": "00",
+      "newBornIndicator": "N",
+      "personal": {
+        "title": "MR",
+        "surname": "SANDWICH",
+        "firstName": "GARLIC OLYMPICS",
+        "initials": "G",
+        "gender": "M",
+        "idNumber": "144617080",
+        "idType": null,
+        "dateOfBirth": "19660928"
+      },
+      "biometricData": {
+        "type": "FPI",
+        "data": "Rk1SACAyMAAAAACWAAABBAEsAMUAxQEAAABjFEB5ABADAIBiABmJAEBHACcTAEClADTuAEAXADkaAIC8ADtrAEBuAEyDAEAtAHsRAECzAJTnAECCAJt1AEDQAJtfAEDSAK9hAEDDALNkAEB7ALWGAIAXAMcfAECEANaNAICxAOhoAEDcAO9fAIA+AO8hAECbARqQAAAA",
+        "overrideIndicator": "N",
+        "overrideReason": ""
+      }
+    },
+    "claimHeader": {
+      "claimNumber": "CN260417.0026222.09490.SGYA",
+      "claimDateTime": "20260417002718",
+      "totalServices": 1,
+      "totalConsumables": 0,
+      "whomToPay": "P",
+      "inHospitalIndicator": "N",
+      "mvaIndicator": null,
+      "iodIndicator": null,
+      "accidentIndicator": null,
+      "emergencyIndicator": null,
+      "dateOfAccident": null,
+      "wcaNo": null,
+      "batchNumber": null,
+      "batchDateTime": null,
+      "authorisation": [],
+      "admission": null,
+      "discharge": null,
+      "message": [],
+      "totalValues": {
+        "grossAmount": 5000,
+        "nettAmount": null,
+        "receiptAmount": null,
+        "levyAmount": null,
+        "discountAmount": null,
+        "genericSurchargeAmount": null,
+        "patientPayAmount": 0,
+        "overChargeAmount": null,
+        "containerFeeAmount": null,
+        "dispensingFeeAmount": null,
+        "professionalFeeAmount": null,
+        "varianceAmount": null,
+        "currency": "USD"
+      }
+    },
+    "service": [
+      {
+        "type": "T",
+        "number": 1,
+        "codeSet": "OTHER",
+        "code": "90051",
+        "codeDescription": "Subsequent consultation at rooms for same illness",
+        "secondaryCode": "90051",
+        "chargeableUnit": "U",
+        "chargeableQuantity": 100,
+        "sectionType": null,
+        "serviceStartDateTime": "20260201002200",
+        "serviceEndDateTime": "20260301002200",
+        "externalReferenceNumber": null,
+        "benefitCode": null,
+        "benefitDescription": null,
+        "numberOfConsumables": 0,
+        "identifier": 1048576,
+        "numberOfLaboratoryRecords": 0,
+        "numberOfToothRecords": 0,
+        "numberOfDentalLaboratoryRecords": 0,
+        "numberOfOptometryRecords": 0,
+        "whomToPay": "P",
+        "updateIndicator": null,
+        "authorisation": [],
+        "procedure": [],
+        "provider": [],
+        "diagnosis": [
+          {
+            "stage": "P",
+            "codeSet": "ICD",
+            "code": "M34"
+          }
+        ],
+        "subTotalValues": {
+          "grossAmount": 5000,
+          "nettAmount": 5000,
+          "receiptAmount": null,
+          "levyAmount": null,
+          "discountAmount": null,
+          "genericSurchargeAmount": null,
+          "patientPayAmount": 0,
+          "overChargeAmount": null,
+          "containerFeeAmount": null,
+          "dispensingFeeAmount": null,
+          "professionalFeeAmount": null,
+          "varianceAmount": null,
+          "currency": "USD"
+        },
+        "consumable": [],
+        "laboratory": [],
+        "toothDetail": [],
+        "dentalLaboratory": [],
+        "optometry": [],
+        "message": [],
+        "totalValues": {
+          "grossAmount": 5000,
+          "nettAmount": 5000,
+          "receiptAmount": null,
+          "levyAmount": null,
+          "discountAmount": null,
+          "genericSurchargeAmount": null,
+          "patientPayAmount": 0,
+          "overChargeAmount": null,
+          "containerFeeAmount": null,
+          "dispensingFeeAmount": null,
+          "professionalFeeAmount": null,
+          "varianceAmount": null,
+          "currency": "USD"
+        }
+      }
+    ]
+  }
+}
+__________________________________________________________________________
+Response
+__________________________________________________________________________
+{
+  "headers": {
+    "Content-Type": [
+      "application/json"
+    ]
+  },
+  "body": {
+    "data": {
+      "response": {
+        "transactionResponse": {
+          "type": "CR",
+          "number": "VB11LDJKVCNB1WMQSXP5W5ZSZ",
+          "dateTime": "20260417002718",
+          "timeZone": "Africa/Harare"
+        },
+        "member": {
+          "medicalSchemeNumber": "14461708",
+          "medicalSchemeName": "First Mutual Health",
+          "medicalSchemePlan": null,
+          "medicalSchemeOption": null,
+          "personal": null
+        },
+        "claimHeaderResponse": {
+          "whomToPay": null,
+          "responseCode": "P",
+          "referenceNumber": null,
+          "authorisationNumber": null,
+          "batchNumber": null,
+          "batchDate": null,
+          "funderBatchNumber": null,
+          "message": [
+            {
+              "type": "I",
+              "code": "NX0950",
+              "description": "Transaction processed in test environment"
+            },
+            {
+              "type": "I",
+              "code": "NX1210",
+              "description": "Biometric matched to beneficiary"
+            },
+            {
+              "type": "I",
+              "code": "98",
+              "description": "Transaction received in test environment"
+            },
+            {
+              "type": "I",
+              "code": "130",
+              "description": "Biometric matched to beneficiary"
+            }
+          ],
+          "totalValues": {
+            "grossAmount": 5000,
+            "nettAmount": 2295,
+            "receiptAmount": 0,
+            "levyAmount": 0,
+            "discountAmount": 0,
+            "genericSurchargeAmount": 0,
+            "patientPayAmount": 2705,
+            "overChargeAmount": 0,
+            "containerFeeAmount": 0,
+            "dispensingFeeAmount": 0,
+            "professionalFeeAmount": 0,
+            "varianceAmount": 0,
+            "currency": "USD"
+          }
+        },
+        "serviceResponse": [
+          {
+            "number": 1,
+            "benefitCode": "UNK",
+            "benefitDescription": null,
+            "secondaryCode": "90051",
+            "authorisationNumber": null,
+            "identifier": 1048576,
+            "whomToPay": null,
+            "subTotalValues": {
+              "grossAmount": 5000,
+              "nettAmount": 2295,
+              "receiptAmount": 0,
+              "levyAmount": 0,
+              "discountAmount": 0,
+              "genericSurchargeAmount": 0,
+              "patientPayAmount": 2705,
+              "overChargeAmount": 0,
+              "containerFeeAmount": 0,
+              "dispensingFeeAmount": 0,
+              "professionalFeeAmount": 0,
+              "varianceAmount": 0,
+              "currency": "USD"
+            },
+            "consumableResponse": [],
+            "dentalLaboratoryResponse": [],
+            "optometryResponse": [],
+            "message": [
+              {
+                "type": "W",
+                "code": "6",
+                "description": "AMOUNT CLAIMED EXCEEDS TARIFF AMOUNT"
+              }
+            ],
+            "totalValues": {
+              "grossAmount": 5000,
+              "nettAmount": 2295,
+              "receiptAmount": 0,
+              "levyAmount": 0,
+              "discountAmount": 0,
+              "genericSurchargeAmount": 0,
+              "patientPayAmount": 2705,
+              "overChargeAmount": 0,
+              "containerFeeAmount": 0,
+              "dispensingFeeAmount": 0,
+              "professionalFeeAmount": 0,
+              "varianceAmount": 0,
+              "currency": "USD"
+            }
+          }
+        ],
+        "message": [
+          {
+            "type": "I",
+            "code": "APID",
+            "description": "07EA0410-161B-4BB3-00A5-7E9DC5BDDB45"
+          }
+        ]
+      }
+    },
+    "messages": []
+  },
+  "statusCodeValue": 200,
+  "statusCode": "OK"
+}
